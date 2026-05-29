@@ -1,0 +1,185 @@
+import type { FormEvent, ReactNode } from "react";
+import type { ModelSettings, ModelStatus } from "../types/report";
+
+type Props = {
+  settings: ModelSettings | null;
+  status: ModelStatus | null;
+  saving: boolean;
+  testing: boolean;
+  message: string | null;
+  onChange: (settings: ModelSettings) => void;
+  onSubmit: () => void;
+  onTest: () => void;
+};
+
+export function ModelSettingsPanel({ settings, status, saving, testing, message, onChange, onSubmit, onTest }: Props) {
+  if (!settings) {
+    return (
+      <section className="rounded-lg border border-slate-200 bg-white p-5 text-sm text-slate-600 shadow-sm">
+        Loading local model settings.
+      </section>
+    );
+  }
+  const currentSettings = settings;
+
+  function update<K extends keyof ModelSettings>(key: K, value: ModelSettings[K]) {
+    onChange({ ...currentSettings, [key]: value });
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    onSubmit();
+  }
+
+  return (
+    <section className="grid gap-4 rounded-lg border border-slate-200 bg-white p-5 shadow-sm lg:grid-cols-[1.2fr_0.8fr]">
+      <form className="space-y-4" onSubmit={submit}>
+        <div>
+          <h2 className="text-base font-semibold text-slate-950">Local Model Settings</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            The app still works with rule-based matching if local model is unavailable.
+          </p>
+        </div>
+
+        <label className="flex items-center gap-3 text-sm font-medium text-slate-800">
+          <input
+            type="checkbox"
+            checked={settings.use_local_model}
+            onChange={(event) => update("use_local_model", event.target.checked)}
+            className="h-4 w-4 rounded border-slate-300"
+          />
+          Enable local model
+        </label>
+
+        <div className="rounded-md border border-amber-200 bg-amber-50 p-3">
+          <p className="text-sm font-medium text-amber-950">Testing-only model assistance</p>
+          <p className="mt-1 text-sm text-amber-800">
+            These options can slow analysis. PO edit actions and totals still use deterministic Python validation.
+          </p>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            <label className="flex items-center gap-3 text-sm font-medium text-slate-800">
+              <input
+                type="checkbox"
+                checked={settings.use_extraction_repair}
+                onChange={(event) => update("use_extraction_repair", event.target.checked)}
+                className="h-4 w-4 rounded border-slate-300"
+              />
+              Repair low-confidence extracted rows
+            </label>
+            <label className="flex items-center gap-3 text-sm font-medium text-slate-800">
+              <input
+                type="checkbox"
+                checked={settings.use_report_model_annotations}
+                onChange={(event) => update("use_report_model_annotations", event.target.checked)}
+                className="h-4 w-4 rounded border-slate-300"
+              />
+              Add advisory report annotations
+            </label>
+            <Field label="Max repaired rows per document">
+              <input
+                type="number"
+                min="0"
+                max="50"
+                value={settings.max_extraction_repair_rows}
+                onChange={(event) => update("max_extraction_repair_rows", Number(event.target.value))}
+                className="input"
+              />
+            </Field>
+          </div>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Ollama URL">
+            <input
+              value={settings.ollama_base_url}
+              onChange={(event) => update("ollama_base_url", event.target.value)}
+              className="input"
+              placeholder="http://localhost:11434"
+            />
+          </Field>
+          <Field label="Model name">
+            <input
+              value={settings.ollama_model_name}
+              onChange={(event) => update("ollama_model_name", event.target.value)}
+              className="input"
+              placeholder="gemma3:12b"
+            />
+          </Field>
+          <Field label="Temperature">
+            <input
+              type="number"
+              step="0.1"
+              min="0"
+              max="1"
+              value={settings.temperature}
+              onChange={(event) => update("temperature", Number(event.target.value))}
+              className="input"
+            />
+          </Field>
+          <Field label="Context length">
+            <input
+              type="number"
+              min="512"
+              value={settings.num_ctx}
+              onChange={(event) => update("num_ctx", Number(event.target.value))}
+              className="input"
+            />
+          </Field>
+          <Field label="Timeout seconds">
+            <input
+              type="number"
+              min="5"
+              value={settings.timeout_seconds}
+              onChange={(event) => update("timeout_seconds", Number(event.target.value))}
+              className="input"
+            />
+          </Field>
+        </div>
+
+        <div className="flex flex-wrap gap-3">
+          <button type="submit" className="btn-primary" disabled={saving}>
+            {saving ? "Saving..." : "Save settings"}
+          </button>
+          <button type="button" className="btn-secondary" onClick={onTest} disabled={testing || saving}>
+            {testing ? "Testing..." : "Test Connection"}
+          </button>
+        </div>
+        {message && <p className="text-sm text-slate-600">{message}</p>}
+      </form>
+
+      <div className="rounded-md border border-slate-200 bg-slate-50 p-4">
+        <h3 className="text-sm font-semibold text-slate-950">Model status</h3>
+        <dl className="mt-4 space-y-3 text-sm">
+          <StatusRow label="Local model" value={status?.enabled ? "Enabled" : "Disabled"} />
+          <StatusRow label="Ollama" value={status?.reachable ? "Reachable" : "Unreachable"} warning={!status?.reachable} />
+          <StatusRow label="Model" value={status?.model_name ?? settings.ollama_model_name} />
+          <StatusRow label="Loaded" value={status?.model_loaded ? "Loaded" : "Not detected"} />
+          <StatusRow label="Last tested" value={status?.last_tested_at ?? "Not tested"} />
+        </dl>
+        {status?.error && (
+          <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            {status.error}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="block text-sm font-medium text-slate-700">
+      {label}
+      <div className="mt-1">{children}</div>
+    </label>
+  );
+}
+
+function StatusRow({ label, value, warning = false }: { label: string; value: string; warning?: boolean }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <dt className="text-slate-500">{label}</dt>
+      <dd className={warning ? "font-medium text-amber-700" : "font-medium text-slate-800"}>{value}</dd>
+    </div>
+  );
+}

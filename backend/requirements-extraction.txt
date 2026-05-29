@@ -1,0 +1,14 @@
+# Optional local-only extraction extras for difficult PDFs.
+# Install with:
+#   source .venv/bin/activate
+#   pip install -r requirements-extraction.txt
+#
+# System tools may also be required:
+# - tabula-py: Java runtime
+# - ocrmypdf: Ghostscript + Tesseract
+# - camelot-py: Ghostscript for lattice mode
+pandas
+camelot-py
+tabula-py
+docling
+ocrmypdf

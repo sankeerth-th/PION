@@ -1,0 +1,38 @@
+{
+  "po_rows": [
+    {
+      "line_number": "1",
+      "item_number": "A100",
+      "description": "Blue Widget",
+      "quantity": 2,
+      "unit_price": 10.0,
+      "line_total": 20.0
+    },
+    {
+      "line_number": "2",
+      "item_number": "B200",
+      "description": "Green Cable",
+      "quantity": 1,
+      "unit_price": 8.0,
+      "line_total": 8.0
+    }
+  ],
+  "invoice_rows": [
+    {
+      "line_number": "1",
+      "item_number": "A100",
+      "description": "Blue Widget",
+      "quantity": 2,
+      "unit_price": 12.0,
+      "line_total": 24.0
+    },
+    {
+      "line_number": "2",
+      "item_number": "C300",
+      "description": "Red Adapter",
+      "quantity": 1,
+      "unit_price": 5.0,
+      "line_total": 5.0
+    }
+  ]
+}
