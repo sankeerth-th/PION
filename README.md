@@ -67,7 +67,7 @@ frontend/
 This section is for developer mode. Workers should use the Quick Start scripts above.
 
 ```bash
-cd /Users/sanks04/Desktop/POIN/backend
+cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -86,7 +86,7 @@ curl http://localhost:8000/api/health
 This section is for developer mode. Worker mode does not require Vite or a second terminal.
 
 ```bash
-cd /Users/sanks04/Desktop/POIN/frontend
+cd frontend
 npm install
 npm run dev
 ```
@@ -142,7 +142,7 @@ It treats the first integer as the line number, the second numeric token as quan
 The base app still runs with `requirements.txt`. For difficult local PDFs, install optional local-only extractors:
 
 ```bash
-cd /Users/sanks04/Desktop/POIN/backend
+cd backend
 source .venv/bin/activate
 pip install -r requirements-extraction.txt
 ```
@@ -245,7 +245,7 @@ Planned correction fields: `corrected_field`, `old_value`, `new_value`, `reason`
 ## Tests
 
 ```bash
-cd /Users/sanks04/Desktop/POIN/backend
+cd backend
 source .venv/bin/activate
 PYTHONPATH=. pytest
 ```
@@ -253,7 +253,7 @@ PYTHONPATH=. pytest
 Frontend build:
 
 ```bash
-cd /Users/sanks04/Desktop/POIN/frontend
+cd frontend
 npm run build
 ```
 
