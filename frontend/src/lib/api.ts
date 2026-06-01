@@ -1,4 +1,13 @@
-import type { AnalysisContext, AnalyzeResponse, DiscrepancyReport, ModelSettings, ModelStatus, SavedAnalysis } from "../types/report";
+import type {
+  AnalysisContext,
+  AnalyzeResponse,
+  DiscrepancyReport,
+  ModelSettings,
+  ModelStatus,
+  PoVariationRequest,
+  PoVariationResponse,
+  SavedAnalysis
+} from "../types/report";
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? "";
 
@@ -58,6 +67,14 @@ export async function getModelStatus(): Promise<ModelStatus> {
 
 export async function testModelConnection(): Promise<{ success: boolean; error?: string; response?: unknown }> {
   return jsonRequest("/api/model/test", { method: "POST" });
+}
+
+export async function findPoVariations(jobId: string, request: PoVariationRequest): Promise<PoVariationResponse> {
+  return jsonRequest(`/api/jobs/${jobId}/po-variations`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request)
+  });
 }
 
 async function jsonRequest<T>(path: string, init?: RequestInit): Promise<T> {

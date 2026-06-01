@@ -1,6 +1,6 @@
-# Local PO Invoice Checker
+# PION Warehouse Platform
 
-Local PO Invoice Checker is a local-first website for comparing one purchase order PDF against one invoice PDF. It extracts structured line rows, normalizes quantities and money, compares rows deterministically, and returns exact PO edits needed to match the invoice.
+PION Warehouse Platform is a local-first internal warehouse app. The first production module is PION, a purchase-order versus invoice checker that extracts structured line rows, normalizes quantities and money, compares rows deterministically, and returns exact PO edits needed to match the invoice.
 
 No OpenAI API, cloud AI, paid API keys, or external AI service is used. Final quantity, unit price, line total, subtotal, tax, freight, discount, credit, and grand total decisions are deterministic Python.
 
@@ -59,8 +59,22 @@ backend/
     storage/          SQLite jobs, uploads, rows, reports, debug, settings
     ai/               local Ollama/Gemma advisory seam owned by Thread 2
 frontend/
-  src/                Vite, React, TypeScript, Tailwind workflow UI
+  src/
+    core/            platform shell, menu, dashboard, module routing
+    components/      PION workflow UI, report tables, settings panels
+    lib/             frontend API and formatting helpers
+    types/           shared report and API response types
 ```
+
+## Platform Modules
+
+- `Dashboard / Home`: local module launcher and platform landing page.
+- `PION`: PO versus invoice checker. Accounting math and PO edit recommendations remain deterministic Python.
+- `Image Creation / Poster Studio`: scaffold only. It shows template placeholders for new arrivals, back-in-stock posters, store notices, and product promos. No image API calls are active yet.
+- `Warehouse Settings`: scaffold only. It shows store profiles and future brand/logo placeholders.
+- `AI Provider Settings`: local Ollama settings plus placeholders for future server-side OpenAI image generation. No OpenAI key entry or OpenAI calls are active in this build.
+
+Cheque cropping, document scanning, and poster generation are future modules. They are not active now.
 
 ## Backend Setup
 
@@ -101,16 +115,17 @@ The Vite dev server proxies `/api` calls to `http://localhost:8000`.
 
 ## Deterministic Workflow
 
-1. Upload one PO PDF and one invoice PDF.
-2. Backend validates PDF extension, content type, file signature, size limit, and stores files in a job-specific local directory.
-3. PyMuPDF runs multiple deterministic strategies: `find_tables(lines)`, `find_tables(text)`, coordinate-based word layout, and text-line fallback.
-4. The coordinate layout parser groups words by visual `y` position, starts rows from left-side line/quantity/identifier columns, attaches wrapped description lines, and reads unit/line totals from right-side money columns.
-5. pdfplumber runs as structured table cross-check/fallback.
-6. Page analysis records page count, text-layer presence, text length, image count, scanned-page warnings, selected extraction strategy, strategy scores, math-valid row counts, rejected candidate-line counts, small rejected-line samples, and rejection reasons.
-7. Normalization separates product rows from subtotal/tax/freight/discount/credit/grand-total rows.
-8. Optional Analysis Instructions are captured as structured `analysis_context`.
-9. Matching compares invoice product rows against PO product rows with deterministic rules.
-10. Report builder produces summary, exact PO changes, missing/extra lines, non-money differences, manual review, totals review, business adjustment review, extraction preview, and debug data.
+1. Open the PION module from the platform menu.
+2. Upload one PO PDF and one invoice PDF.
+3. Backend validates PDF extension, content type, file signature, size limit, and stores files in a job-specific local directory.
+4. PyMuPDF runs multiple deterministic strategies: `find_tables(lines)`, `find_tables(text)`, coordinate-based word layout, and text-line fallback.
+5. The coordinate layout parser groups words by visual `y` position, starts rows from left-side line/quantity/identifier columns, attaches wrapped description lines, and reads unit/line totals from right-side money columns.
+6. pdfplumber runs as structured table cross-check/fallback.
+7. Page analysis records page count, text-layer presence, text length, image count, scanned-page warnings, selected extraction strategy, strategy scores, math-valid row counts, rejected candidate-line counts, small rejected-line samples, and rejection reasons.
+8. Normalization separates product rows from subtotal/tax/freight/discount/credit/grand-total rows.
+9. Optional Analysis Instructions are captured as structured `analysis_context`.
+10. Matching compares invoice product rows against PO product rows with deterministic rules.
+11. Report builder produces summary, exact PO changes, missing/extra lines, non-money differences, manual review, totals review, business adjustment review, extraction preview, and debug data.
 
 Markdown or MarkItDown context is optional readable context only. It is not a source of truth for quantities, prices, totals, or final PO actions.
 
@@ -193,9 +208,46 @@ If a reported total is missing, the UI shows `Not found` for the reported total 
 
 If either document extracts zero usable product rows, the report blocks trusted PO edit recommendations. `Exact PO Changes Needed`, missing-on-PO, and present-on-PO sections stay empty, the main reason says the comparison cannot be trusted, and the issue appears in `Needs Manual Review`.
 
+## PO Product Variations / Flavor Finder
+
+After analysis, the report page includes `PO Product Variations / Flavor Finder` near the bottom. It searches already-extracted PO rows only. It does not use invoice rows, does not compare against invoice rows, does not edit the PO, and does not change the discrepancy report.
+
+Use it to list flavors, variants, sizes, or product types already present in the purchase order. Include model, size, count, or strength tokens when they matter:
+
+- `Geek Bar 25K` keeps `25K` separate from `15K`.
+- `Lost THC 3g` matches `3g`, `3 gram`, and `3 grams`, but excludes `5g` and `8g`.
+- `Flying Horse` can list PO variations for that broader product family.
+
+Modes:
+
+- `Strict`: all search words must match.
+- `Smart`: allows safe spacing and abbreviation differences, such as `3 gram` and `3g`.
+- `Broad`: can match broader product-family terms and shows a warning when results may include multiple families.
+
+The `Require size/count tokens to match` option is checked by default. Quantity and line-value summaries are calculated from PO rows with deterministic `Decimal` math. Optional local model help is not required; this finder is rule-based and any future model labels must stay advisory only.
+
+The finder can also copy WhatsApp-ready customer messages from PO product variations. Two store-specific buttons are available:
+
+- `Copy WhatsApp — Novelty King Memphis`
+- `Copy WhatsApp — Novelty King Collierville`
+
+Store profiles:
+
+- Novelty King Memphis: `3090 Broad Ave, Memphis, TN 38112`
+- Novelty King Collierville: `325 S Byhalia Rd, Collierville, TN 38017`
+
+WhatsApp message wording adapts to the detected product type:
+
+- THCA/hemp/flower and vape/disposable products use flavor or strain wording and include `21+ only` by default.
+- Novelty toys use a light, family-friendly novelty style without age-restricted wording unless restricted keywords are present.
+- Candy, snacks, drinks, accessories, electronics, and general novelty items use short customer-facing templates with appropriate headings.
+
+The copy generator cleans dirty extracted variation labels such as `0 0 DUTCH TREAT` into `Dutch Treat`, removes internal terms, and avoids `PO`, `invoice`, `extracted`, and `analysis` language in customer messages. It does not invent prices, discounts, stock counts, or addresses. Standard templates work without Ollama; optional local model polishing, if added later, must remain wording-only and validated against the deterministic variation list.
+
 ## API Routes
 
 - `GET /api/health`
+- `GET /api/platform/status`
 - `POST /api/upload`
 - `POST /api/analyze`
 - `GET /api/jobs`
@@ -203,6 +255,7 @@ If either document extracts zero usable product rows, the report blocks trusted 
 - `GET /api/jobs/{job_id}/report`
 - `GET /api/jobs/{job_id}/export.csv`
 - `GET /api/jobs/{job_id}/debug`
+- `POST /api/jobs/{job_id}/po-variations`
 
 `POST /api/analyze` accepts optional multipart field `analysis_context` as JSON. Existing calls with only `po_pdf` and `invoice_pdf` still work.
 

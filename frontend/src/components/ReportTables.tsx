@@ -14,7 +14,7 @@ export function ReportTables({ report }: Props) {
     <div className="space-y-8">
       <Section title="Correct Matches" count={report.correct_matches.length}>
         <Table
-          headers={["PO line", "Invoice line", "Item / SKU", "Description", "Qty", "Unit price", "Line total", "Confidence", "Status"]}
+          headers={["PO line", "Invoice line", "Item / SKU", "Description", "Qty", "Unit price", "Line total", "Confidence", "Source", "Status"]}
           rows={report.correct_matches.map((row) => [
             row.po_line,
             row.invoice_line,
@@ -24,6 +24,7 @@ export function ReportTables({ report }: Props) {
             money(row.unit_price),
             money(row.line_total),
             <Badge key="confidence" label={row.confidence} tone={row.confidence === "high" ? "green" : "amber"} />,
+            <MatchSourceBadge key="source" source={row.match_source} />,
             "No PO edit needed"
           ])}
         />
@@ -31,7 +32,7 @@ export function ReportTables({ report }: Props) {
 
       <Section title="Grouped Product Review" count={report.product_group_reviews.length}>
         <Table
-          headers={["Family", "PO line", "PO product", "Invoice lines", "Invoice variants", "PO qty", "Invoice qty", "PO total", "Invoice total", "Difference", "Action"]}
+          headers={["Family", "PO line", "PO product", "Invoice lines", "Invoice variants", "PO qty", "Invoice qty", "PO total", "Invoice total", "Difference", "Source", "Action"]}
           rows={report.product_group_reviews.map((row) => [
             row.family_key,
             row.po_line,
@@ -43,6 +44,7 @@ export function ReportTables({ report }: Props) {
             money(row.po_line_total),
             money(row.invoice_line_total_sum),
             money(row.difference),
+            <MatchSourceBadge key="source" source={row.match_source} />,
             row.suggested_action
           ])}
         />
@@ -63,6 +65,7 @@ export function ReportTables({ report }: Props) {
             "Invoice total",
             "Difference",
             "Confidence",
+            "Source",
             "Action"
           ]}
           rows={report.exact_po_changes_needed.map((row) => [
@@ -78,6 +81,7 @@ export function ReportTables({ report }: Props) {
             money(row.invoice_line_total),
             money(row.difference),
             <Badge key="confidence" label={row.confidence} tone={row.confidence === "high" ? "green" : "amber"} />,
+            <MatchSourceBadge key="source" source={row.match_source} />,
             row.action_needed
           ])}
         />
@@ -93,13 +97,14 @@ export function ReportTables({ report }: Props) {
 
       <Section title="Non-Money-Changing Differences" count={report.non_money_changing_differences.length}>
         <Table
-          headers={["PO line", "Invoice line", "Item / SKU", "PO description", "Invoice description", "Note"]}
+          headers={["PO line", "Invoice line", "Item / SKU", "PO description", "Invoice description", "Source", "Note"]}
           rows={report.non_money_changing_differences.map((row) => [
             row.po_line,
             row.invoice_line,
             row.item_key,
             row.po_description,
             row.invoice_description,
+            <MatchSourceBadge key="source" source={row.match_source} />,
             row.note
           ])}
         />
@@ -107,12 +112,13 @@ export function ReportTables({ report }: Props) {
 
       <Section title="Needs Manual Review" count={report.needs_manual_review.length}>
         <Table
-          headers={["PO line", "Invoice line", "Item / SKU", "Description", "Reason", "Suggested action", "Confidence"]}
+          headers={["PO line", "Invoice line", "Item / SKU", "Description", "Source", "Reason", "Suggested action", "Confidence"]}
           rows={report.needs_manual_review.map((row) => [
             row.po_line,
             row.invoice_line,
             row.item_key,
             row.description,
+            <MatchSourceBadge key="source" source={row.match_source} />,
             row.reason,
             row.suggested_action,
             row.confidence_score === null || row.confidence_score === undefined ? "" : percent(row.confidence_score)
@@ -130,13 +136,13 @@ export function ReportTables({ report }: Props) {
       >
         <div className="space-y-3">
           {report.business_adjustments_review.raw_notes && (
-            <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
+            <div className="glass-card rounded-2xl px-4 py-3 text-sm text-slate-700">
               <div className="mb-1 font-semibold text-slate-900">User notes captured</div>
               <div className="whitespace-pre-wrap">{report.business_adjustments_review.raw_notes}</div>
             </div>
           )}
           {report.business_adjustments_review.warnings.map((warning) => (
-            <div key={warning} className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <div key={warning} className="rounded-2xl border border-amber-200 bg-amber-50/85 px-4 py-3 text-sm text-amber-800">
               {warning}
             </div>
           ))}
@@ -176,7 +182,7 @@ export function ReportTables({ report }: Props) {
       <Section title="Totals / Charges Review" count={report.totals_charges_review.items.length + report.totals_charges_review.warnings.length}>
         <div className="space-y-3">
           {report.totals_charges_review.warnings.map((warning) => (
-            <div key={warning} className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <div key={warning} className="rounded-2xl border border-amber-200 bg-amber-50/85 px-4 py-3 text-sm text-amber-800">
               {warning}
             </div>
           ))}
@@ -232,7 +238,7 @@ function MissingRows({
 }) {
   return (
     <Table
-      headers={[lineLabel, "Item / SKU", "Description", "Quantity", "Unit price", "Line total", "Confidence", "Action"]}
+      headers={[lineLabel, "Item / SKU", "Description", "Quantity", "Unit price", "Line total", "Confidence", "Source", "Action"]}
       rows={rows.map((row) => [
         row.line,
         row.item_key,
@@ -241,6 +247,7 @@ function MissingRows({
         money(row.unit_price),
         money(row.line_total),
         <Badge key="confidence" label={row.confidence} tone="green" />,
+        <MatchSourceBadge key="source" source={row.match_source} />,
         row.action_needed
       ])}
     />
@@ -259,12 +266,12 @@ function PreviewTable({
   analysis: DiscrepancyReport["extraction_preview"]["po_analysis"];
 }) {
   return (
-    <details className="rounded-lg border border-slate-200 bg-white shadow-sm">
-      <summary className="cursor-pointer border-b border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900">
+    <details className="glass-card rounded-2xl">
+      <summary className="cursor-pointer border-b border-slate-200/80 px-4 py-3 text-sm font-semibold text-slate-900">
         {title} · {rows.length} rows
       </summary>
       {analysis && (
-        <div className="grid gap-2 border-b border-slate-100 bg-slate-50 px-4 py-3 text-xs text-slate-600 sm:grid-cols-3">
+        <div className="grid gap-2 border-b border-slate-100/80 bg-white/52 px-4 py-3 text-xs text-slate-600 sm:grid-cols-3">
           <div>Pages: {analysis.page_count}</div>
           <div>Rejected candidate lines: {analysis.rejected_line_count}</div>
           <div>
@@ -276,12 +283,12 @@ function PreviewTable({
         </div>
       )}
       {analysis && analysis.pages.some((page) => page.strategy_scores.length > 0) && (
-        <details className="border-b border-slate-100 bg-white px-4 py-3 text-xs text-slate-600">
+        <details className="border-b border-slate-100 bg-white/62 px-4 py-3 text-xs text-slate-600">
           <summary className="cursor-pointer font-medium text-slate-700">Extractor strategy scores</summary>
           <div className="mt-2 grid gap-2 md:grid-cols-2">
             {analysis.pages.flatMap((page) =>
               page.strategy_scores.map((score, index) => (
-                <div key={`${page.page}-${index}`} className="rounded border border-slate-200 bg-slate-50 px-3 py-2">
+                <div key={`${page.page}-${index}`} className="rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2">
                   Page {page.page}: {String(score.strategy)} · rows {String(score.rows_found)} · score {String(score.quality_score)}
                 </div>
               ))
@@ -290,21 +297,21 @@ function PreviewTable({
         </details>
       )}
       {warnings.length > 0 && (
-        <div className="space-y-1 border-b border-slate-100 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+        <div className="space-y-1 border-b border-slate-100 bg-amber-50/85 px-4 py-3 text-xs text-amber-800">
           {warnings.map((warning) => (
             <div key={warning}>{warning}</div>
           ))}
         </div>
       )}
       {analysis && (analysis.rejected_reasons.length > 0 || analysis.sample_rejected_lines.length > 0) && (
-        <details className="border-b border-slate-100 bg-white px-4 py-3 text-xs text-slate-600">
+        <details className="border-b border-slate-100 bg-white/62 px-4 py-3 text-xs text-slate-600">
           <summary className="cursor-pointer font-medium text-slate-700">Rejected line details</summary>
           <div className="mt-2 space-y-2">
             {analysis.rejected_reasons.map((reason) => (
               <div key={reason}>{reason}</div>
             ))}
             {analysis.sample_rejected_lines.map((line, index) => (
-              <pre key={`${line}-${index}`} className="overflow-x-auto rounded bg-slate-50 p-2 font-mono text-[11px] text-slate-700">
+              <pre key={`${line}-${index}`} className="overflow-x-auto rounded-xl bg-slate-50 p-2 font-mono text-[11px] text-slate-700">
                 {line}
               </pre>
             ))}
@@ -335,7 +342,7 @@ function PreviewTable({
 
 function ManualReviewCard({ row }: { row: ManualReviewItem }) {
   return (
-    <details className="rounded-lg border border-slate-200 bg-white shadow-sm">
+    <details className="glass-card rounded-2xl">
       <summary className="cursor-pointer px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -348,7 +355,7 @@ function ManualReviewCard({ row }: { row: ManualReviewItem }) {
       <div className="grid gap-3 border-t border-slate-100 p-4 lg:grid-cols-2">
         <RowDetail title="PO row" row={row.po_row} />
         <RowDetail title="Invoice row" row={row.invoice_row} />
-        <div className="lg:col-span-2 rounded-md bg-slate-50 p-3 text-sm text-slate-700">{row.suggested_action}</div>
+        <div className="rounded-xl bg-slate-50/90 p-3 text-sm text-slate-700 lg:col-span-2">{row.suggested_action}</div>
       </div>
     </details>
   );
@@ -359,7 +366,7 @@ function RowDetail({ title, row }: { title: string; row: NormalizedRow | null })
     return <div className="rounded-md border border-slate-200 p-3 text-sm text-slate-500">{title}: not matched</div>;
   }
   return (
-    <div className="rounded-md border border-slate-200 p-3 text-sm">
+    <div className="rounded-xl border border-slate-200 bg-white/64 p-3 text-sm">
       <div className="mb-2 font-semibold text-slate-900">{title}</div>
       <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-slate-600">
         <dt>Line</dt>
@@ -383,13 +390,13 @@ function RowDetail({ title, row }: { title: string; row: NormalizedRow | null })
 
 function Section({ title, count, children }: { title: string; count: number; children: ReactNode }) {
   return (
-    <section>
+    <section className="rounded-2xl">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="text-base font-semibold text-slate-950">{title}</h2>
-        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">{count}</span>
+        <span className="rounded-full border border-slate-200 bg-white/72 px-3 py-1 text-xs font-semibold text-slate-600">{count}</span>
       </div>
       {count === 0 ? (
-        <div className="rounded-lg border border-slate-200 bg-white px-4 py-5 text-sm text-slate-500">No rows in this section.</div>
+        <div className="glass-card rounded-2xl px-4 py-5 text-sm text-slate-500">No rows in this section.</div>
       ) : (
         children
       )}
@@ -399,7 +406,7 @@ function Section({ title, count, children }: { title: string; count: number; chi
 
 function Table({ headers, rows, compact = false }: { headers: string[]; rows: Array<Array<ReactNode>>; compact?: boolean }) {
   return (
-    <div className="table-scroll overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+    <div className="table-scroll overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
       <table className="min-w-full border-collapse text-left text-sm">
         <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
           <tr>
@@ -412,7 +419,7 @@ function Table({ headers, rows, compact = false }: { headers: string[]; rows: Ar
         </thead>
         <tbody className="divide-y divide-slate-100">
           {rows.map((row, rowIndex) => (
-            <tr key={rowIndex} className="align-top">
+            <tr key={rowIndex} className="align-top transition hover:bg-slate-50/80">
               {row.map((cell, cellIndex) => (
                 <td
                   key={cellIndex}
@@ -440,6 +447,12 @@ function Badge({ label, tone }: { label: string; tone: "green" | "amber" | "slat
       {label}
     </span>
   );
+}
+
+function MatchSourceBadge({ source }: { source: string }) {
+  if (source === "gemma_assisted") return <Badge label="Gemma-assisted" tone="slate" />;
+  if (source === "manual_review") return <Badge label="Manual review" tone="amber" />;
+  return <Badge label="Rule-based" tone="slate" />;
 }
 
 function confidenceTone(value: number | null | undefined, needsReview: boolean): "green" | "amber" | "slate" {

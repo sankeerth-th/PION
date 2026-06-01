@@ -31,7 +31,7 @@ export function AnalysisInstructions({ value, onChange }: Props) {
   }
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+    <section className="glass-card rounded-2xl p-5">
       <div className="mb-3">
         <h2 className="text-base font-semibold text-slate-950">Analysis Instructions</h2>
         <p className="mt-1 text-sm text-slate-600">Capture vendor notes before analysis. Only structured values are applied deterministically.</p>
@@ -45,12 +45,12 @@ export function AnalysisInstructions({ value, onChange }: Props) {
           "Flying Horse has $1 discount per box.",
           "Ignore payment/account rows."
         ].join("\n")}
-        className="min-h-28 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+        className="input min-h-28 resize-y placeholder:text-slate-400"
       />
 
-      <details className="mt-4 rounded-md border border-slate-200 bg-slate-50">
+      <details className="mt-4 rounded-2xl border border-slate-200/80 bg-white/58">
         <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-800">Advanced adjustments</summary>
-        <div className="grid gap-4 border-t border-slate-200 p-4 md:grid-cols-3">
+        <div className="grid gap-4 border-t border-slate-200/80 p-4 md:grid-cols-3">
           <Select label="Include shipping in cost?" value={value.include_shipping_policy} onChange={(next) => update("include_shipping_policy", next as AdjustmentPolicy)} options={policyOptions} />
           <Select label="Include discount in cost?" value={value.discount_policy} onChange={(next) => update("discount_policy", next as AdjustmentPolicy)} options={policyOptions} />
           <Select label="Include tariff/duty in cost?" value={value.tariff_policy} onChange={(next) => update("tariff_policy", next as AdjustmentPolicy)} options={policyOptions} />

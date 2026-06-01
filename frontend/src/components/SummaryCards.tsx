@@ -18,23 +18,23 @@ export function SummaryCards({ report }: Props) {
   return (
     <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
       {cards.map(([label, value]) => (
-        <div key={label} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+        <div key={label} className="glass-card hover-lift rounded-2xl p-4">
           <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</div>
           <div className="mt-2 text-2xl font-semibold text-slate-950">{value}</div>
         </div>
       ))}
-      <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:col-span-2 lg:col-span-6">
+      <div className="glass-card rounded-2xl p-4 sm:col-span-2 lg:col-span-6">
         <div className="text-xs font-medium uppercase tracking-wide text-slate-500">Main reason</div>
         <div className="mt-2 text-sm font-medium text-slate-900">{report.summary.main_reason}</div>
       </div>
-      <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:col-span-2 lg:col-span-3">
+      <div className="glass-card rounded-2xl p-4 sm:col-span-2 lg:col-span-3">
         <div className="text-xs font-medium uppercase tracking-wide text-slate-500">Line-item sums</div>
         <div className="mt-2 text-sm text-slate-700">
           PO {report.summary.po_line_sum_available ? money(report.summary.po_line_sum) : "Unavailable"} · Invoice{" "}
           {report.summary.invoice_line_sum_available ? money(report.summary.invoice_line_sum) : "Unavailable"}
         </div>
       </div>
-      <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:col-span-2 lg:col-span-3">
+      <div className="glass-card rounded-2xl p-4 sm:col-span-2 lg:col-span-3">
         <div className="text-xs font-medium uppercase tracking-wide text-slate-500">Reported totals</div>
         <div className="mt-2 text-sm text-slate-700">
           PO {money(report.summary.po_reported_total) || "Not found"} · Invoice {money(report.summary.invoice_reported_total) || "Not found"}

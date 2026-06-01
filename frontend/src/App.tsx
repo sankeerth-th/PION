@@ -12,9 +12,14 @@ import {
 import { money } from "./lib/format";
 import { AnalysisInstructions } from "./components/AnalysisInstructions";
 import { ModelSettingsPanel } from "./components/ModelSettingsPanel";
+import { PoVariationFinder } from "./components/PoVariationFinder";
 import { ReportTables } from "./components/ReportTables";
 import { SummaryCards } from "./components/SummaryCards";
 import { UploadCard } from "./components/UploadCard";
+import { AppShell } from "./core/AppShell";
+import { DashboardHome } from "./core/DashboardHome";
+import type { AppRoute } from "./core/routes";
+import { routeFromPath } from "./core/routes";
 import type { AnalysisContext, DiscrepancyReport, ModelSettings, ModelStatus, SavedAnalysis } from "./types/report";
 
 const STEPS = ["Uploading", "Extracting", "Normalizing", "Comparing", "Building report"];
@@ -33,6 +38,34 @@ const defaultAnalysisContext: AnalysisContext = {
 };
 
 export default function App() {
+  const [currentPath, setCurrentPath] = useState<AppRoute>(() => routeFromPath(window.location.pathname));
+
+  useEffect(() => {
+    const handlePopState = () => setCurrentPath(routeFromPath(window.location.pathname));
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  function navigate(path: AppRoute) {
+    if (path !== currentPath) {
+      window.history.pushState({}, "", path);
+      setCurrentPath(path);
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  return (
+    <AppShell currentPath={currentPath} onNavigate={navigate}>
+      {currentPath === "/" && <DashboardHome onNavigate={navigate} />}
+      {currentPath === "/pion" && <PionPage onNavigate={navigate} />}
+      {currentPath === "/posters" && <PosterStudioPage />}
+      {currentPath === "/settings" && <WarehouseSettingsPage />}
+      {currentPath === "/settings/ai" && <AIProviderSettingsPage />}
+    </AppShell>
+  );
+}
+
+function PionPage({ onNavigate }: { onNavigate: (path: AppRoute) => void }) {
   const [poFile, setPoFile] = useState<File | null>(null);
   const [invoiceFile, setInvoiceFile] = useState<File | null>(null);
   const [report, setReport] = useState<DiscrepancyReport | null>(null);
@@ -40,12 +73,7 @@ export default function App() {
   const [stepIndex, setStepIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
   const [modelSettings, setModelSettings] = useState<ModelSettings | null>(null);
-  const [modelStatus, setModelStatus] = useState<ModelStatus | null>(null);
-  const [modelSaving, setModelSaving] = useState(false);
-  const [modelTesting, setModelTesting] = useState(false);
-  const [modelMessage, setModelMessage] = useState<string | null>(null);
   const [savedAnalyses, setSavedAnalyses] = useState<SavedAnalysis[]>([]);
   const [analysisContext, setAnalysisContext] = useState<AnalysisContext>(defaultAnalysisContext);
 
@@ -63,12 +91,9 @@ export default function App() {
   }, [loading]);
 
   useEffect(() => {
-    Promise.all([getModelSettings(), getModelStatus()])
-      .then(([settings, status]) => {
-        setModelSettings(settings);
-        setModelStatus(status);
-      })
-      .catch(() => setModelMessage("Local model settings are unavailable."));
+    getModelSettings()
+      .then(setModelSettings)
+      .catch(() => setModelSettings(null));
   }, []);
 
   useEffect(() => {
@@ -166,22 +191,6 @@ export default function App() {
     setInvoiceFile(null);
   }
 
-  async function saveSettings() {
-    if (!modelSettings) return;
-    setModelSaving(true);
-    setModelMessage(null);
-    try {
-      const saved = await saveModelSettings(modelSettings);
-      setModelSettings(saved);
-      setModelStatus(await getModelStatus());
-      setModelMessage("Settings saved.");
-    } catch (err) {
-      setModelMessage(err instanceof Error ? err.message : "Could not save settings.");
-    } finally {
-      setModelSaving(false);
-    }
-  }
-
   async function refreshSavedAnalyses() {
     try {
       setSavedAnalyses(await getSavedAnalyses());
@@ -200,63 +209,40 @@ export default function App() {
     }
   }
 
-  async function testModel() {
-    setModelTesting(true);
-    setModelMessage(null);
-    try {
-      const result = await testModelConnection();
-      setModelStatus(await getModelStatus());
-      setModelMessage(result.success ? "Local model responded." : result.error ?? "Local model unavailable.");
-    } catch (err) {
-      setModelMessage(err instanceof Error ? err.message : "Could not test local model.");
-    } finally {
-      setModelTesting(false);
-    }
-  }
-
   return (
-    <main className="min-h-screen bg-slate-100">
-      <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-6 sm:px-6 lg:px-8">
-        <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 md:flex-row md:items-end md:justify-between">
-          <div>
-            <p className="text-sm font-medium text-slate-500">Local-only PO and invoice matching</p>
-            <h1 className="mt-1 text-3xl font-semibold tracking-normal text-slate-950">Local PO Invoice Checker</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Upload both PDFs, analyze, then review correct rows, PO edits, grouped products, and manual checks.</p>
+    <div className="grid gap-7">
+        <section className="glass-card rounded-2xl p-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="max-w-3xl">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-xl font-semibold text-slate-950">PION — PO vs Invoice Checker</h2>
+                <span className="rounded-full border border-emerald-200 bg-emerald-50/90 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                  Deterministic accounting
+                </span>
+              </div>
+              <p className="mt-2 text-sm leading-6 text-slate-600">
+                Upload one purchase order PDF and one invoice PDF. PION extracts rows, compares quantities and prices,
+                separates totals/charges, and produces safe PO review sections.
+              </p>
+            </div>
+            <button type="button" onClick={() => onNavigate("/settings/ai")} className="btn-secondary">
+              AI Provider Settings
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowSettings((value) => !value)}
-            className="w-fit rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
-          >
-            Local model settings
-          </button>
-        </header>
-
-        {showSettings && (
-          <ModelSettingsPanel
-            settings={modelSettings}
-            status={modelStatus}
-            saving={modelSaving}
-            testing={modelTesting}
-            message={modelMessage}
-            onChange={setModelSettings}
-            onSubmit={saveSettings}
-            onTest={testModel}
-          />
-        )}
+        </section>
 
         {savedAnalyses.length > 0 && (
-          <details className="rounded-lg border border-slate-200 bg-white shadow-sm">
-            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-900">
+          <details className="glass-card rounded-2xl">
+            <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-slate-900">
               Saved analyses · {savedAnalyses.length}
             </summary>
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-slate-100/80">
               {savedAnalyses.slice(0, 8).map((item) => (
                 <button
                   key={item.job_id}
                   type="button"
                   onClick={() => loadSavedAnalysis(item.job_id)}
-                  className="grid w-full gap-2 px-4 py-3 text-left text-sm hover:bg-slate-50 md:grid-cols-[1fr_auto_auto_auto]"
+                  className="grid w-full gap-2 px-5 py-3 text-left text-sm transition hover:bg-white/70 md:grid-cols-[1fr_auto_auto_auto]"
                 >
                   <span className="font-medium text-slate-800">{item.main_reason || "Saved analysis"}</span>
                   <span className="text-slate-500">Matched {item.matched_lines}</span>
@@ -268,17 +254,23 @@ export default function App() {
           </details>
         )}
 
-        <section className="grid gap-4 lg:grid-cols-[1fr_1fr_auto] lg:items-stretch">
+        <section className="grid gap-4 lg:grid-cols-[1fr_1fr_minmax(15rem,18rem)] lg:items-stretch">
           <UploadCard label="Purchase Order PDF" file={poFile} onChange={setPoFile} />
           <UploadCard label="Invoice PDF" file={invoiceFile} onChange={setInvoiceFile} />
-          <div className="flex rounded-lg border border-slate-200 bg-white p-5 shadow-sm lg:w-64">
+          <div className="glass-card flex rounded-2xl p-4">
             <button
               type="button"
               disabled={!canAnalyze}
               onClick={handleAnalyze}
-              className="min-h-28 w-full rounded-md bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+              className="btn-primary shimmer-line min-h-32 w-full overflow-hidden px-5 py-4 text-sm"
             >
-              {loading ? STEPS[stepIndex] : report ? "Re-run analysis" : "Analyze"}
+              <span className="relative z-10 flex h-full min-h-20 flex-col items-center justify-center gap-2">
+                {loading && <span className="analysis-spinner" />}
+                <span>{loading ? STEPS[stepIndex] : report ? "Re-run analysis" : "Analyze"}</span>
+                <span className="text-xs font-medium text-white/72">
+                  {loading ? "Local processing" : poFile && invoiceFile ? "Ready when you are" : "Upload both PDFs"}
+                </span>
+              </span>
             </button>
           </div>
         </section>
@@ -286,25 +278,31 @@ export default function App() {
         <AnalysisInstructions value={analysisContext} onChange={setAnalysisContext} />
 
         {error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+          <div className="rounded-2xl border border-red-200 bg-red-50/90 px-4 py-3 text-sm font-medium text-red-700 shadow-sm">{error}</div>
         )}
 
         {loading && (
-          <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="mb-3 text-sm font-medium text-slate-900">Analyzing PDFs</div>
+          <div className="glass-card rounded-2xl p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-sm font-semibold text-slate-900">Analyzing PDFs</div>
+                <div className="mt-1 text-sm text-slate-500">Extraction, matching, and report building are running locally.</div>
+              </div>
+              <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-slate-600">{STEPS[stepIndex]}</span>
+            </div>
             <ol className="grid gap-2 sm:grid-cols-5">
               {STEPS.map((step, index) => (
                 <li
                   key={step}
-                  className={`rounded-md px-3 py-2 text-xs font-medium ${
-                    index <= stepIndex ? "bg-slate-950 text-white" : "bg-slate-100 text-slate-500"
+                  className={`rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                    index <= stepIndex ? "bg-slate-950 text-white shadow-sm" : "bg-white/72 text-slate-500"
                   }`}
                 >
                   {step}
                 </li>
               ))}
             </ol>
-            <div className="mt-4 rounded-md bg-slate-50 p-3">
+            <div className="mt-4 rounded-2xl border border-slate-200/70 bg-white/70 p-3">
               <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Analysis trace</div>
               <ul className="mt-2 grid gap-1 text-sm text-slate-600">
                 {thinkingSteps.slice(0, Math.min(stepIndex + 2, thinkingSteps.length)).map((step) => (
@@ -327,13 +325,13 @@ export default function App() {
               <button
                 type="button"
                 onClick={copyReport}
-                className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
+                className="btn-secondary"
               >
                 {copied ? "Copied" : "Copy report"}
               </button>
               <a
                 href={csvUrl(report.job_id)}
-                className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
+                className="btn-secondary"
               >
                 Export CSV
               </a>
@@ -341,23 +339,161 @@ export default function App() {
                 type="button"
                 onClick={handleAnalyze}
                 disabled={!canAnalyze}
-                className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                className="btn-secondary"
               >
                 Re-run analysis
               </button>
               <button
                 type="button"
                 onClick={clearJob}
-                className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
+                className="btn-secondary"
               >
                 Clear job
               </button>
             </section>
             <ReportTables report={report} />
+            <PoVariationFinder jobId={report.job_id} />
           </>
         )}
       </div>
-    </main>
+  );
+}
+
+function PosterStudioPage() {
+  const templates = ["New Arrival Poster", "Back In Stock Poster", "Store Notice", "Product Promo"];
+  return (
+    <div className="grid gap-5">
+      <section className="glass-card rounded-2xl p-5">
+        <h2 className="text-xl font-semibold text-slate-950">Image Creation / Poster Studio</h2>
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
+          Template-first poster creation with optional AI-generated artwork.
+        </p>
+        <div className="mt-4 rounded-2xl border border-blue-200 bg-blue-50/75 px-4 py-3 text-sm font-medium text-blue-800">
+          OpenAI image generation will be configured server-side in the next step.
+        </div>
+      </section>
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {templates.map((template) => (
+          <div key={template} className="glass-card rounded-2xl p-5">
+            <div className="text-sm font-semibold text-slate-950">{template}</div>
+            <p className="mt-2 text-sm leading-6 text-slate-600">Coming soon as a local workflow scaffold.</p>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function WarehouseSettingsPage() {
+  const stores = [
+    {
+      name: "Novelty King Collierville",
+      address: "325 S Byhalia Rd, Collierville, TN 38017"
+    },
+    {
+      name: "Novelty King Memphis",
+      address: "3090 Broad Ave, Memphis, TN 38112"
+    }
+  ];
+  return (
+    <div className="grid gap-5">
+      <section className="glass-card rounded-2xl p-5">
+        <h2 className="text-xl font-semibold text-slate-950">Warehouse Settings</h2>
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
+          Store profiles and brand assets will live here as the platform grows.
+        </p>
+      </section>
+      <section className="grid gap-4 md:grid-cols-2">
+        {stores.map((store) => (
+          <div key={store.name} className="glass-card rounded-2xl p-5">
+            <h3 className="text-base font-semibold text-slate-950">{store.name}</h3>
+            <p className="mt-2 text-sm text-slate-600">{store.address}</p>
+            <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white/55 px-4 py-5 text-sm text-slate-500">
+              Logo and brand asset placeholder
+            </div>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function AIProviderSettingsPage() {
+  const [modelSettings, setModelSettings] = useState<ModelSettings | null>(null);
+  const [modelStatus, setModelStatus] = useState<ModelStatus | null>(null);
+  const [modelSaving, setModelSaving] = useState(false);
+  const [modelTesting, setModelTesting] = useState(false);
+  const [modelMessage, setModelMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    Promise.all([getModelSettings(), getModelStatus()])
+      .then(([settings, status]) => {
+        setModelSettings(settings);
+        setModelStatus(status);
+      })
+      .catch(() => setModelMessage("Local model settings are unavailable."));
+  }, []);
+
+  async function saveSettings() {
+    if (!modelSettings) return;
+    setModelSaving(true);
+    setModelMessage(null);
+    try {
+      const saved = await saveModelSettings(modelSettings);
+      setModelSettings(saved);
+      setModelStatus(await getModelStatus());
+      setModelMessage("Settings saved.");
+    } catch (err) {
+      setModelMessage(err instanceof Error ? err.message : "Could not save settings.");
+    } finally {
+      setModelSaving(false);
+    }
+  }
+
+  async function testModel() {
+    setModelTesting(true);
+    setModelMessage(null);
+    try {
+      const result = await testModelConnection();
+      setModelStatus(await getModelStatus());
+      setModelMessage(result.success ? "Local model responded." : result.error ?? "Local model unavailable.");
+    } catch (err) {
+      setModelMessage(err instanceof Error ? err.message : "Could not test local model.");
+    } finally {
+      setModelTesting(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-5">
+      <section className="glass-card rounded-2xl p-5">
+        <h2 className="text-xl font-semibold text-slate-950">AI Provider Settings</h2>
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
+          Local Ollama settings remain advisory for PION. Future OpenAI image generation will be configured server-side
+          and is not active in this build.
+        </p>
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          <div className="rounded-2xl border border-slate-200 bg-white/62 p-4">
+            <div className="text-sm font-semibold text-slate-950">OpenAI API</div>
+            <p className="mt-2 text-sm text-slate-600">Not configured.</p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white/62 p-4">
+            <div className="text-sm font-semibold text-slate-950">Image generation</div>
+            <p className="mt-2 text-sm text-slate-600">Coming soon.</p>
+          </div>
+        </div>
+      </section>
+      <ModelSettingsPanel
+        settings={modelSettings}
+        status={modelStatus}
+        saving={modelSaving}
+        testing={modelTesting}
+        message={modelMessage}
+        onChange={setModelSettings}
+        onSubmit={saveSettings}
+        onTest={testModel}
+      />
+    </div>
   );
 }
 

@@ -24,6 +24,7 @@ from app.ai.schemas import (
     SummarizeReportRequest,
 )
 from app.comparison.discrepancy_engine import build_discrepancy_report
+from app.comparison.po_variations import PoVariationRequest, PoVariationResponse, find_po_variations
 from app.extraction.service import ExtractionService
 from app.models.schemas import DebugStage, JobResponse, ManualReviewItem, RawRow
 from app.models.schemas import AnalysisContext
@@ -44,7 +45,7 @@ ALLOWED_PDF_CONTENT_TYPES = {"application/pdf", "application/x-pdf", "applicatio
 
 logger = logging.getLogger("local_po_invoice_checker")
 
-app = FastAPI(title="Local PO Invoice Checker")
+app = FastAPI(title="PION Warehouse")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -76,6 +77,21 @@ def health() -> dict[str, object]:
         "frontend_served": _frontend_is_built(),
         "ollama_reachable": ollama_reachable,
         "ollama_model_available": ollama_model_available,
+    }
+
+
+@app.get("/api/platform/status")
+def platform_status() -> dict[str, object]:
+    return {
+        "app_name": "PION Warehouse",
+        "version": APP_VERSION,
+        "mode": "local",
+        "modules": [
+            {"id": "pion", "name": "PION", "status": "available"},
+            {"id": "posters", "name": "Image Creation", "status": "scaffold"},
+            {"id": "settings", "name": "Warehouse Settings", "status": "scaffold"},
+            {"id": "ai-settings", "name": "AI Provider Settings", "status": "scaffold"},
+        ],
     }
 
 
@@ -244,6 +260,15 @@ def get_debug(job_id: str):
     if not debug:
         raise HTTPException(status_code=404, detail="Debug data not found.")
     return debug
+
+
+@app.post("/api/jobs/{job_id}/po-variations", response_model=PoVariationResponse)
+def po_variations(job_id: str, request: PoVariationRequest) -> PoVariationResponse:
+    _validate_job_id(job_id)
+    report = store.get_report(job_id)
+    if not report:
+        raise HTTPException(status_code=404, detail="Report not found.")
+    return find_po_variations(report.extraction_preview.po_rows, request)
 
 
 @app.get("/api/model/status", response_model=ModelStatus)

@@ -327,3 +327,48 @@ export type ModelStatus = {
   last_tested_at: string;
   running_models: string[];
 };
+
+export type PoVariationRequest = {
+  query: string;
+  match_mode: "strict" | "smart" | "broad";
+  require_size_count_match: boolean;
+  use_local_model_advisory: boolean;
+};
+
+export type PoVariation = {
+  label: string;
+  quantity: NumericValue;
+  row_count: number;
+  confidence: number;
+  source: string;
+};
+
+export type PoVariationRow = {
+  row_id: string;
+  line_number: string | null;
+  item_number: string | null;
+  barcode: string | null;
+  sku: string | null;
+  description_raw: string;
+  description_norm: string;
+  detected_variation: string;
+  quantity: NumericValue;
+  unit_price: NumericValue;
+  line_total: NumericValue;
+  confidence: number;
+  warnings: string[];
+};
+
+export type PoVariationResponse = {
+  query: string;
+  source_document: "po";
+  match_mode: "strict" | "smart" | "broad";
+  matched_count: number;
+  total_quantity: NumericValue;
+  total_line_total: NumericValue;
+  detected_group: string;
+  variations: PoVariation[];
+  rows: PoVariationRow[];
+  warnings: string[];
+  model_advisory: Record<string, unknown> | null;
+};
