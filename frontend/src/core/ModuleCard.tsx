@@ -17,7 +17,7 @@ export function ModuleCard({ title, description, path, status, onNavigate }: Pro
       type="button"
       disabled={disabled}
       onClick={() => onNavigate(path)}
-      className="glass-card hover-lift min-h-44 rounded-2xl p-5 text-left disabled:cursor-not-allowed disabled:opacity-60"
+      className="surface-card hover-lift min-h-40 rounded-2xl p-5 text-left disabled:cursor-not-allowed disabled:opacity-60"
     >
       <div className="flex items-start justify-between gap-4">
         <h3 className="text-lg font-semibold text-slate-950">{title}</h3>

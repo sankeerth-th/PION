@@ -22,7 +22,7 @@ import type { AppRoute } from "./core/routes";
 import { routeFromPath } from "./core/routes";
 import type { AnalysisContext, DiscrepancyReport, ModelSettings, ModelStatus, SavedAnalysis } from "./types/report";
 
-const STEPS = ["Uploading", "Extracting", "Normalizing", "Comparing", "Building report"];
+const STEPS = ["Uploading", "Reading files", "Preparing rows", "Comparing", "Building report"];
 const defaultAnalysisContext: AnalysisContext = {
   raw_notes: null,
   include_shipping_policy: "keep_separate",
@@ -73,7 +73,6 @@ function PionPage({ onNavigate }: { onNavigate: (path: AppRoute) => void }) {
   const [stepIndex, setStepIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [modelSettings, setModelSettings] = useState<ModelSettings | null>(null);
   const [savedAnalyses, setSavedAnalyses] = useState<SavedAnalysis[]>([]);
   const [analysisContext, setAnalysisContext] = useState<AnalysisContext>(defaultAnalysisContext);
 
@@ -91,26 +90,10 @@ function PionPage({ onNavigate }: { onNavigate: (path: AppRoute) => void }) {
   }, [loading]);
 
   useEffect(() => {
-    getModelSettings()
-      .then(setModelSettings)
-      .catch(() => setModelSettings(null));
-  }, []);
-
-  useEffect(() => {
     refreshSavedAnalyses();
   }, []);
 
-  const thinkingSteps = useMemo(() => {
-    const modelMode = modelSettings?.use_extraction_repair || modelSettings?.use_report_model_annotations;
-    return [
-      "Reading PDF text and word positions.",
-      "Building structured rows and checking line math.",
-      "Matching exact barcodes, item numbers, and SKUs first.",
-      "Checking broad product families for grouped variants.",
-      modelMode ? "Using local model assistance only for enabled advisory checks." : "Skipping model calls; deterministic comparison stays fast.",
-      "Separating correct, incorrect, grouped, and manual-review rows."
-    ];
-  }, [modelSettings]);
+  const readyFileCount = Number(Boolean(poFile)) + Number(Boolean(invoiceFile));
 
   const reportText = useMemo(() => {
     if (!report) return "";
@@ -210,83 +193,65 @@ function PionPage({ onNavigate }: { onNavigate: (path: AppRoute) => void }) {
   }
 
   return (
-    <div className="grid min-w-0 gap-7">
-        <section className="glass-card rounded-2xl p-5">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+    <div className="grid min-w-0 gap-4 sm:gap-5">
+        <section className="surface-card rounded-2xl p-4 sm:p-5">
+          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
             <div className="max-w-3xl">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-xl font-semibold text-slate-950">PION — PO vs Invoice Checker</h2>
-                <span className="rounded-full border border-emerald-200 bg-emerald-50/90 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                  Deterministic accounting
-                </span>
-              </div>
+              <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">PO vs Invoice Checker</h1>
               <p className="mt-2 text-sm leading-6 text-slate-600">
-                Upload one purchase order PDF and one invoice PDF. PION extracts rows, compares quantities and prices,
-                separates totals/charges, and produces safe PO review sections.
+                Upload both PDFs, add optional notes, then review differences before updating the PO.
               </p>
             </div>
-            <button type="button" onClick={() => onNavigate("/settings/ai")} className="btn-secondary">
-              AI Provider Settings
+            <button type="button" onClick={() => onNavigate("/settings/ai")} className="btn-secondary w-full md:w-auto">
+              Settings
             </button>
           </div>
         </section>
 
-        {savedAnalyses.length > 0 && (
-          <details className="glass-card rounded-2xl">
-            <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-slate-900">
-              Saved analyses · {savedAnalyses.length}
-            </summary>
-            <div className="divide-y divide-slate-100/80">
-              {savedAnalyses.slice(0, 8).map((item) => (
-                <button
-                  key={item.job_id}
-                  type="button"
-                  onClick={() => loadSavedAnalysis(item.job_id)}
-                  className="grid w-full gap-2 px-5 py-3 text-left text-sm transition hover:bg-white/70 md:grid-cols-[1fr_auto_auto_auto]"
-                >
-                  <span className="font-medium text-slate-800">{item.main_reason || "Saved analysis"}</span>
-                  <span className="text-slate-500">Matched {item.matched_lines}</span>
-                  <span className="text-slate-500">Review {item.manual_review_count}</span>
-                  <span className="text-slate-500">{new Date(item.updated_at).toLocaleString()}</span>
-                </button>
-              ))}
-            </div>
-          </details>
-        )}
-
-        <section className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-[1fr_1fr_minmax(14rem,16rem)] xl:items-stretch">
+        <section className="grid min-w-0 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(13rem,16rem)] xl:items-stretch">
           <UploadCard label="Purchase Order PDF" file={poFile} onChange={setPoFile} />
           <UploadCard label="Invoice PDF" file={invoiceFile} onChange={setInvoiceFile} />
-          <div className="glass-card flex rounded-2xl p-4 md:col-span-2 xl:col-span-1">
+          <div className="surface-card flex rounded-2xl p-4 md:col-span-2 xl:col-span-1">
+            <div className="grid w-full gap-3">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-950">Review documents</h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  {poFile && invoiceFile ? "Both files are ready." : "Choose the purchase order and invoice PDFs."}
+                </p>
+              </div>
             <button
               type="button"
               disabled={!canAnalyze}
               onClick={handleAnalyze}
-              className="btn-primary shimmer-line min-h-32 w-full overflow-hidden px-5 py-4 text-sm"
+              aria-busy={loading}
+              className="btn-primary shimmer-line min-h-11 w-full overflow-hidden px-5 py-3 text-sm"
             >
-              <span className="relative z-10 flex h-full min-h-20 flex-col items-center justify-center gap-2">
+              <span className="relative z-10 flex min-h-5 items-center justify-center gap-2">
                 {loading && <span className="analysis-spinner" />}
-                <span>{loading ? STEPS[stepIndex] : report ? "Re-run analysis" : "Analyze"}</span>
-                <span className="text-xs font-medium text-white/72">
-                  {loading ? "Local processing" : poFile && invoiceFile ? "Ready when you are" : "Upload both PDFs"}
-                </span>
+                <span>{loading ? STEPS[stepIndex] : report ? "Run again" : "Analyze files"}</span>
               </span>
             </button>
+              <div className="text-xs font-medium text-slate-500">
+                {loading ? "Reviewing documents" : poFile && invoiceFile ? `${readyFileCount} files ready` : "Disabled until both PDFs are selected"}
+              </div>
+            </div>
           </div>
         </section>
 
         <AnalysisInstructions value={analysisContext} onChange={setAnalysisContext} />
+
+        <RecentReviews savedAnalyses={savedAnalyses} onLoad={loadSavedAnalysis} />
 
         {error && (
           <div className="rounded-2xl border border-red-200 bg-red-50/90 px-4 py-3 text-sm font-medium text-red-700 shadow-sm">{error}</div>
         )}
 
         {loading && (
-          <div className="glass-card rounded-2xl p-5">
+          <div className="surface-card rounded-2xl p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="text-sm font-semibold text-slate-900">Analyzing PDFs</div>
-                <div className="mt-1 text-sm text-slate-500">Extraction, matching, and report building are running locally.</div>
+                <div className="text-sm font-semibold text-slate-900">Reviewing documents</div>
+                <div className="mt-1 text-sm text-slate-500">This can take a moment for longer PDFs.</div>
               </div>
               <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-slate-600">{STEPS[stepIndex]}</span>
             </div>
@@ -302,14 +267,6 @@ function PionPage({ onNavigate }: { onNavigate: (path: AppRoute) => void }) {
                 </li>
               ))}
             </ol>
-            <div className="mt-4 rounded-2xl border border-slate-200/70 bg-white/70 p-3">
-              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Analysis trace</div>
-              <ul className="mt-2 grid gap-1 text-sm text-slate-600">
-                {thinkingSteps.slice(0, Math.min(stepIndex + 2, thinkingSteps.length)).map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ul>
-            </div>
           </div>
         )}
 
@@ -363,20 +320,20 @@ function PosterStudioPage() {
   const templates = ["New Arrival Poster", "Back In Stock Poster", "Store Notice", "Product Promo"];
   return (
     <div className="grid min-w-0 gap-5">
-      <section className="glass-card rounded-2xl p-5">
-        <h2 className="text-xl font-semibold text-slate-950">Image Creation / Poster Studio</h2>
+      <section className="surface-card rounded-2xl p-4 sm:p-5">
+        <h2 className="text-xl font-semibold text-slate-950">Image Studio</h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-          Template-first poster creation with optional AI-generated artwork.
+          Prepare store graphics and product promos from saved product lists.
         </p>
-        <div className="mt-4 rounded-2xl border border-blue-200 bg-blue-50/75 px-4 py-3 text-sm font-medium text-blue-800">
-          OpenAI image generation will be configured server-side in the next step.
+        <div className="mt-4 rounded-2xl border border-slate-200 bg-white/70 px-4 py-3 text-sm font-medium text-slate-600">
+          Image tools are planned. Current release focuses on PO review.
         </div>
       </section>
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {templates.map((template) => (
-          <div key={template} className="glass-card rounded-2xl p-5">
+          <div key={template} className="surface-card rounded-2xl p-5">
             <div className="text-sm font-semibold text-slate-950">{template}</div>
-            <p className="mt-2 text-sm leading-6 text-slate-600">Coming soon as a local workflow scaffold.</p>
+            <p className="mt-2 text-sm leading-6 text-slate-600">Planned workflow.</p>
           </div>
         ))}
       </section>
@@ -397,19 +354,19 @@ function WarehouseSettingsPage() {
   ];
   return (
     <div className="grid min-w-0 gap-5">
-      <section className="glass-card rounded-2xl p-5">
-        <h2 className="text-xl font-semibold text-slate-950">Warehouse Settings</h2>
+      <section className="surface-card rounded-2xl p-4 sm:p-5">
+        <h2 className="text-xl font-semibold text-slate-950">Store Settings</h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-          Store profiles and brand assets will live here as the platform grows.
+          Manage store profiles and brand assets.
         </p>
       </section>
       <section className="grid gap-4 md:grid-cols-2">
         {stores.map((store) => (
-          <div key={store.name} className="glass-card rounded-2xl p-5">
+          <div key={store.name} className="surface-card rounded-2xl p-5">
             <h3 className="text-base font-semibold text-slate-950">{store.name}</h3>
             <p className="mt-2 text-sm text-slate-600">{store.address}</p>
             <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white/55 px-4 py-5 text-sm text-slate-500">
-              Logo and brand asset placeholder
+              Brand assets
             </div>
           </div>
         ))}
@@ -466,20 +423,19 @@ function AIProviderSettingsPage() {
 
   return (
     <div className="grid min-w-0 gap-5">
-      <section className="glass-card rounded-2xl p-5">
-        <h2 className="text-xl font-semibold text-slate-950">AI Provider Settings</h2>
+      <section className="surface-card rounded-2xl p-4 sm:p-5">
+        <h2 className="text-xl font-semibold text-slate-950">Settings</h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-          Local Ollama settings remain advisory for PION. Future OpenAI image generation will be configured server-side
-          and is not active in this build.
+          Manage local model and app preferences.
         </p>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           <div className="rounded-2xl border border-slate-200 bg-white/62 p-4">
-            <div className="text-sm font-semibold text-slate-950">OpenAI API</div>
-            <p className="mt-2 text-sm text-slate-600">Not configured.</p>
+            <div className="text-sm font-semibold text-slate-950">Image tools</div>
+            <p className="mt-2 text-sm text-slate-600">Disabled in this build.</p>
           </div>
           <div className="rounded-2xl border border-slate-200 bg-white/62 p-4">
-            <div className="text-sm font-semibold text-slate-950">Image generation</div>
-            <p className="mt-2 text-sm text-slate-600">Coming soon.</p>
+            <div className="text-sm font-semibold text-slate-950">App mode</div>
+            <p className="mt-2 text-sm text-slate-600">Warehouse review workflow.</p>
           </div>
         </div>
       </section>
@@ -494,6 +450,41 @@ function AIProviderSettingsPage() {
         onTest={testModel}
       />
     </div>
+  );
+}
+
+function RecentReviews({
+  savedAnalyses,
+  onLoad
+}: {
+  savedAnalyses: SavedAnalysis[];
+  onLoad: (jobId: string) => void;
+}) {
+  return (
+    <details className="surface-card rounded-2xl">
+      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-900 sm:px-5">
+        Recent reviews · {savedAnalyses.length}
+      </summary>
+      {savedAnalyses.length === 0 ? (
+        <div className="border-t border-slate-100 px-4 py-4 text-sm text-slate-500 sm:px-5">Completed reviews will appear here.</div>
+      ) : (
+        <div className="divide-y divide-slate-100/80">
+          {savedAnalyses.slice(0, 8).map((item) => (
+            <button
+              key={item.job_id}
+              type="button"
+              onClick={() => onLoad(item.job_id)}
+              className="grid min-h-11 w-full gap-1 px-4 py-3 text-left text-sm transition hover:bg-slate-50 sm:px-5 md:grid-cols-[minmax(0,1fr)_auto_auto_auto] md:gap-3"
+            >
+              <span className="min-w-0 truncate font-medium text-slate-800">{item.main_reason || "Saved review"}</span>
+              <span className="text-slate-500">Matched {item.matched_lines}</span>
+              <span className="text-slate-500">Review {item.manual_review_count}</span>
+              <span className="text-slate-500">{new Date(item.updated_at).toLocaleString()}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </details>
   );
 }
 

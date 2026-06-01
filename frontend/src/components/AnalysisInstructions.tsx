@@ -31,24 +31,19 @@ export function AnalysisInstructions({ value, onChange }: Props) {
   }
 
   return (
-    <section className="glass-card rounded-2xl p-5">
+    <section className="surface-card rounded-2xl p-5">
       <div className="mb-3">
-        <h2 className="text-base font-semibold text-slate-950">Analysis Instructions</h2>
-        <p className="mt-1 text-sm text-slate-600">Capture vendor notes before analysis. Only structured values are applied deterministically.</p>
+        <h2 className="text-base font-semibold text-slate-950">Notes for this review</h2>
+        <p className="mt-1 text-sm text-slate-600">Optional. Add discounts, shipping notes, or rows to ignore.</p>
       </div>
       <textarea
         value={value.raw_notes ?? ""}
         onChange={(event) => update("raw_notes", event.target.value || null)}
-        placeholder={[
-          "Vendor said the $48 discount applies only to Geek Bar 25K.",
-          "Do not include shipping in product cost for this invoice.",
-          "Flying Horse has $1 discount per box.",
-          "Ignore payment/account rows."
-        ].join("\n")}
-        className="input min-h-28 resize-y placeholder:text-slate-400"
+        placeholder="Example: Vendor gave $48 discount. Ignore shipping rows."
+        className="input min-h-24 resize-y placeholder:text-slate-400"
       />
 
-      <details className="mt-4 rounded-2xl border border-slate-200/80 bg-white/58">
+      <details className="mt-4 rounded-2xl border border-slate-200/80 bg-white/70">
         <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-800">Advanced adjustments</summary>
         <div className="grid gap-4 border-t border-slate-200/80 p-4 md:grid-cols-3">
           <Select label="Include shipping in cost?" value={value.include_shipping_policy} onChange={(next) => update("include_shipping_policy", next as AdjustmentPolicy)} options={policyOptions} />

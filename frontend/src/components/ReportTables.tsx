@@ -215,7 +215,7 @@ function ExtractionOverview({
   invoiceWarnings: string[];
 }) {
   return (
-    <Section title="Extraction Preview / Debug" count={report.extraction_preview.po_rows.length + report.extraction_preview.invoice_rows.length}>
+    <Section title="Document Rows" count={report.extraction_preview.po_rows.length + report.extraction_preview.invoice_rows.length}>
       <div className="grid gap-6">
         <PreviewTable title="PO rows" rows={report.extraction_preview.po_rows} warnings={poWarnings} analysis={report.extraction_preview.po_analysis} />
         <PreviewTable
@@ -346,7 +346,7 @@ function ManualReviewCard({ row }: { row: ManualReviewItem }) {
       <summary className="cursor-pointer px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="text-sm font-semibold text-slate-900">{row.description || "Review extracted row"}</div>
+            <div className="text-sm font-semibold text-slate-900">{row.description || "Review row"}</div>
             <div className="mt-1 text-xs text-slate-500">{row.reason}</div>
           </div>
           <Badge label="Manual review" tone="amber" />
@@ -450,9 +450,9 @@ function Badge({ label, tone }: { label: string; tone: "green" | "amber" | "slat
 }
 
 function MatchSourceBadge({ source }: { source: string }) {
-  if (source === "gemma_assisted") return <Badge label="Gemma-assisted" tone="slate" />;
+  if (source === "gemma_assisted") return <Badge label="Model-assisted" tone="slate" />;
   if (source === "manual_review") return <Badge label="Manual review" tone="amber" />;
-  return <Badge label="Rule-based" tone="slate" />;
+  return <Badge label="Standard match" tone="slate" />;
 }
 
 function confidenceTone(value: number | null | undefined, needsReview: boolean): "green" | "amber" | "slate" {

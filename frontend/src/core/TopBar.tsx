@@ -9,30 +9,17 @@ type Props = {
 export function TopBar({ currentPath }: Props) {
   const route = routeByPath(currentPath);
   return (
-    <header className="glass-panel max-w-full overflow-hidden rounded-[1.65rem] px-4 py-4 sm:px-5">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex min-w-0 items-center gap-4">
-          <AppLogo />
+    <header className="surface-card max-w-full overflow-hidden rounded-2xl px-3 py-2.5 sm:px-4">
+      <div className="flex min-w-0 items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <AppLogo className="h-9 w-9 sm:h-10 sm:w-10" />
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-normal text-slate-950 sm:text-3xl">PION Warehouse</h1>
-              <span className="rounded-full border border-emerald-200 bg-emerald-50/90 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                Local-first
-              </span>
-            </div>
-            <p className="mt-1 text-sm font-medium text-slate-600">{route.name}</p>
-            <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">
-              Local warehouse tools for purchase-order checking, product lists, settings, and future poster creation.
-            </p>
+            <div className="text-lg font-semibold leading-6 tracking-tight text-slate-950">PION</div>
+            <div className="truncate text-sm text-slate-500">{route.name}</div>
           </div>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2 lg:justify-end">
-          <span className="rounded-full border border-slate-200 bg-white/70 px-3 py-1.5 text-xs font-medium text-slate-600">
-            Local app
-          </span>
-          <span className="rounded-full border border-blue-200 bg-blue-50/80 px-3 py-1.5 text-xs font-medium text-blue-700">
-            Optional model advisory
-          </span>
+        <div className="hidden rounded-full border border-slate-200 bg-white/70 px-3 py-1 text-right text-xs font-medium text-slate-500 md:block">
+          Warehouse Console
         </div>
       </div>
     </header>

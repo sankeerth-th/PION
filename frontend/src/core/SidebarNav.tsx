@@ -8,13 +8,13 @@ type Props = {
 
 export function SidebarNav({ currentPath, onNavigate }: Props) {
   return (
-    <aside className="glass-panel rounded-[1.35rem] p-2 lg:sticky lg:top-5 lg:h-[calc(100vh-2.5rem)] lg:w-[4.75rem] lg:shrink-0">
+    <aside className="surface-card rounded-2xl p-2 lg:sticky lg:top-5 lg:h-[calc(100vh-2.5rem)] lg:w-[4.5rem] lg:shrink-0">
       <div className="hidden justify-center py-2 lg:flex">
-        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/80 text-sm font-black tracking-tight text-slate-950 shadow-sm">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm font-black tracking-tight text-slate-950 shadow-sm">
           PW
         </div>
       </div>
-      <nav className="flex gap-2 overflow-x-auto pb-1 lg:mt-3 lg:flex-col lg:items-center lg:overflow-visible lg:pb-0" aria-label="Primary modules">
+      <nav className="flex justify-between gap-1 overflow-x-auto lg:mt-3 lg:flex-col lg:items-center lg:justify-start lg:gap-2 lg:overflow-visible" aria-label="Primary modules">
         {moduleRoutes.map((route) => {
           const active = currentPath === route.path;
           return (
@@ -24,19 +24,16 @@ export function SidebarNav({ currentPath, onNavigate }: Props) {
               onClick={() => onNavigate(route.path)}
               title={route.shortName}
               aria-label={route.name}
-              className={`group relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl transition ${
+              className={`group relative flex min-h-11 min-w-11 shrink-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 transition sm:min-w-16 lg:h-12 lg:w-12 lg:flex-none lg:px-0 lg:py-0 ${
                 active
                   ? "bg-slate-950 text-white shadow-sm"
-                  : "text-slate-500 hover:bg-white/78 hover:text-slate-950"
+                  : "text-slate-500 hover:bg-slate-100 hover:text-slate-950"
               }`}
             >
+              {active && <span className="absolute left-1 top-1/2 hidden h-6 w-1 -translate-y-1/2 rounded-full bg-white lg:block" />}
               <RouteIcon id={route.id} />
               <span className="sr-only">{route.name}</span>
-              <span
-                className={`pointer-events-none absolute left-[3.35rem] z-20 hidden whitespace-nowrap rounded-xl border border-slate-200 bg-white/95 px-2.5 py-1.5 text-xs font-semibold text-slate-700 opacity-0 shadow-lg transition group-hover:translate-x-1 group-hover:opacity-100 group-focus-visible:translate-x-1 group-focus-visible:opacity-100 lg:block ${
-                  active ? "text-slate-950" : ""
-                }`}
-              >
+              <span className="hidden max-w-14 truncate text-[10px] font-semibold leading-3 sm:block lg:hidden">
                 {route.shortName}
               </span>
             </button>
