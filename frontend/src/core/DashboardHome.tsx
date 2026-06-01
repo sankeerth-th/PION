@@ -8,7 +8,7 @@ type Props = {
 
 export function DashboardHome({ onNavigate }: Props) {
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5">
       <section className="glass-card rounded-2xl p-5">
         <div className="max-w-3xl">
           <h2 className="text-xl font-semibold text-slate-950">Warehouse platform dashboard</h2>

@@ -306,15 +306,41 @@ export type AnalyzeResponse = {
 };
 
 export type ModelSettings = {
+  enabled?: boolean | null;
   use_local_model: boolean;
   use_extraction_repair: boolean;
   use_report_model_annotations: boolean;
   max_extraction_repair_rows: number;
+  ollama_url?: string | null;
   ollama_base_url: string;
+  selected_model?: string | null;
   ollama_model_name: string;
+  recommended_model?: string;
   num_ctx: number;
   temperature: number;
   timeout_seconds: number;
+  keep_alive?: string;
+  max_prompt_chars?: number;
+  max_rows_per_batch?: number;
+  allow_remote_ollama?: boolean;
+  model_source?: "ollama";
+  strict_json_validation?: boolean;
+};
+
+export type OllamaModelInfo = {
+  name: string;
+  model: string | null;
+  modified_at: string | null;
+  size: number | null;
+  digest: string | null;
+  family: string | null;
+  parameter_size: string | null;
+  quantization_level: string | null;
+  recommended: boolean;
+  selected: boolean;
+  likely_small_model: boolean;
+  capability_unknown: boolean;
+  details: Record<string, unknown>;
 };
 
 export type ModelStatus = {
@@ -322,10 +348,16 @@ export type ModelStatus = {
   reachable: boolean;
   base_url: string;
   model_name: string;
+  selected_model: string | null;
+  recommended_model: string;
+  selected_model_available: boolean;
+  available_models: OllamaModelInfo[];
   model_loaded: boolean | null;
   error: string | null;
   last_tested_at: string;
   running_models: string[];
+  warnings: string[];
+  message: string;
 };
 
 export type PoVariationRequest = {

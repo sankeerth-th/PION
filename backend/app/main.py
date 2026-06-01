@@ -9,7 +9,7 @@ import time
 import uuid
 
 import httpx
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Body, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 
@@ -21,6 +21,7 @@ from app.ai.schemas import (
     ModelSettings,
     ModelStatus,
     NormalizeDescriptionRequest,
+    OllamaModelInfo,
     SummarizeReportRequest,
 )
 from app.comparison.discrepancy_engine import build_discrepancy_report
@@ -276,8 +277,26 @@ def model_status() -> ModelStatus:
     return local_ai.status()
 
 
+@app.get("/api/model/available", response_model=list[OllamaModelInfo])
+def available_models() -> list[OllamaModelInfo]:
+    settings = _model_settings()
+    try:
+        return OllamaClient(
+            base_url=settings.ollama_base_url,
+            model_name=settings.selected_model or settings.ollama_model_name,
+            timeout_seconds=min(settings.timeout_seconds, 20),
+            temperature=settings.temperature,
+            num_ctx=settings.num_ctx,
+            keep_alive=settings.keep_alive,
+        ).available_models()
+    except Exception:
+        return []
+
+
 @app.post("/api/model/test")
-def model_test() -> dict[str, object]:
+def model_test(settings: ModelSettings | None = Body(default=None)) -> dict[str, object]:
+    if settings is not None:
+        return LocalAIInterface(settings_provider=lambda: settings).test_prompt()
     return local_ai.test_prompt()
 
 
@@ -311,15 +330,26 @@ def update_model_settings(settings: ModelSettings) -> ModelSettings:
     try:
         OllamaClient(
             base_url=settings.ollama_base_url,
-            model_name=settings.ollama_model_name,
+            model_name=settings.selected_model or settings.ollama_model_name,
             timeout_seconds=settings.timeout_seconds,
             temperature=settings.temperature,
             num_ctx=settings.num_ctx,
+            keep_alive=settings.keep_alive,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     store.save_setting("model", settings.model_dump(mode="json"))
     return settings
+
+
+@app.get("/api/model/settings", response_model=ModelSettings)
+def get_model_settings_compat() -> ModelSettings:
+    return get_model_settings()
+
+
+@app.post("/api/model/settings", response_model=ModelSettings)
+def update_model_settings_compat(settings: ModelSettings) -> ModelSettings:
+    return update_model_settings(settings)
 
 
 @app.get("/{frontend_path:path}", include_in_schema=False)
@@ -389,11 +419,33 @@ async def _save_upload(job_id: str, document_type: str, upload: UploadFile) -> P
 def _model_settings() -> ModelSettings:
     raw = store.get_setting("model")
     if raw is None:
-        return ModelSettings()
+        return _default_model_settings()
     try:
         return ModelSettings.model_validate(raw)
     except Exception:
-        return ModelSettings()
+        return _default_model_settings()
+
+
+def _default_model_settings() -> ModelSettings:
+    settings = ModelSettings()
+    selected_model = settings.recommended_model
+    try:
+        client = OllamaClient(
+            base_url=settings.ollama_base_url,
+            model_name=selected_model,
+            timeout_seconds=2,
+            temperature=settings.temperature,
+            num_ctx=settings.num_ctx,
+            keep_alive=settings.keep_alive,
+        )
+        model_names = [model.name for model in client.available_models()]
+        if settings.recommended_model in model_names:
+            selected_model = settings.recommended_model
+        elif model_names:
+            selected_model = model_names[0]
+    except Exception:
+        selected_model = settings.recommended_model
+    return ModelSettings(ollama_model_name=selected_model, selected_model=selected_model)
 
 
 def _frontend_is_built() -> bool:
@@ -405,10 +457,11 @@ def _ollama_health_snapshot() -> tuple[bool, bool]:
     try:
         client = OllamaClient(
             base_url=settings.ollama_base_url,
-            model_name=settings.ollama_model_name,
+            model_name=settings.selected_model or settings.ollama_model_name,
             timeout_seconds=5,
             temperature=settings.temperature,
             num_ctx=settings.num_ctx,
+            keep_alive=settings.keep_alive,
         )
     except ValueError:
         return False, False
@@ -421,11 +474,8 @@ def _ollama_health_snapshot() -> tuple[bool, bool]:
         return False, False
     models = payload.get("models", []) if isinstance(payload, dict) else []
     model_names = {str(model.get("name")) for model in models if isinstance(model, dict) and model.get("name")}
-    return True, settings.ollama_model_name in model_names
-    try:
-        return ModelSettings.model_validate(raw)
-    except Exception:
-        return ModelSettings()
+    selected_model = settings.selected_model or settings.ollama_model_name
+    return True, selected_model in model_names
 
 
 def _parse_analysis_context(raw_context: str | None) -> AnalysisContext | None:

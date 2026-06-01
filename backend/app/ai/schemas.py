@@ -94,16 +94,63 @@ class ExtractionRepairResult(AdvisoryResult):
     warnings: list[str] = Field(default_factory=list)
 
 
+class OllamaModelInfo(StrictModel):
+    name: str
+    model: str | None = None
+    modified_at: str | None = None
+    size: int | None = None
+    digest: str | None = None
+    family: str | None = None
+    parameter_size: str | None = None
+    quantization_level: str | None = None
+    recommended: bool = False
+    selected: bool = False
+    likely_small_model: bool = False
+    capability_unknown: bool = False
+    details: dict[str, Any] = Field(default_factory=dict)
+
+
 class ModelSettings(StrictModel):
+    enabled: bool | None = None
     use_local_model: bool = True
     use_extraction_repair: bool = False
     use_report_model_annotations: bool = False
     max_extraction_repair_rows: int = Field(default=6, ge=0, le=50)
+    ollama_url: str | None = None
     ollama_base_url: str = "http://localhost:11434"
+    selected_model: str | None = None
     ollama_model_name: str = "gemma3:12b"
+    recommended_model: str = "gemma3:12b"
     num_ctx: int = Field(default=8192, ge=512, le=131072)
     temperature: float = Field(default=0.1, ge=0.0, le=1.0)
     timeout_seconds: int = Field(default=120, ge=5, le=600)
+    keep_alive: str = Field(default="10m", min_length=1, max_length=30)
+    max_prompt_chars: int = Field(default=16000, ge=1000, le=100000)
+    max_rows_per_batch: int = Field(default=8, ge=1, le=100)
+    allow_remote_ollama: bool = False
+    model_source: Literal["ollama"] = "ollama"
+    strict_json_validation: bool = True
+
+    @model_validator(mode="before")
+    @classmethod
+    def accept_generic_model_fields(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        updated = dict(data)
+        if "enabled" in updated and "use_local_model" not in updated:
+            updated["use_local_model"] = updated["enabled"]
+        if "ollama_url" in updated and "ollama_base_url" not in updated:
+            updated["ollama_base_url"] = updated["ollama_url"]
+        if "selected_model" in updated and "ollama_model_name" not in updated:
+            updated["ollama_model_name"] = updated["selected_model"]
+        return updated
+
+    @model_validator(mode="after")
+    def sync_compatibility_fields(self) -> "ModelSettings":
+        self.enabled = self.use_local_model
+        self.ollama_url = self.ollama_base_url
+        self.selected_model = self.ollama_model_name
+        return self
 
 
 class ModelStatus(StrictModel):
@@ -111,10 +158,16 @@ class ModelStatus(StrictModel):
     reachable: bool
     base_url: str
     model_name: str
+    selected_model: str | None = None
+    recommended_model: str = "gemma3:12b"
+    selected_model_available: bool = False
+    available_models: list[OllamaModelInfo] = Field(default_factory=list)
     model_loaded: bool | None = None
     error: str | None = None
     last_tested_at: str
     running_models: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    message: str = "Local model unavailable; using rule-based matching."
 
 
 class NormalizeDescriptionRequest(StrictModel):

@@ -32,8 +32,17 @@ class ModelCache:
                 """
             )
 
-    def key(self, task_type: str, model_name: str, request: dict[str, Any]) -> str:
-        payload = json.dumps({"task_type": task_type, "model_name": model_name, "request": request}, sort_keys=True, default=str)
+    def key(self, task_type: str, model_name: str, request: dict[str, Any], prompt_schema_hash: str | None = None) -> str:
+        payload = json.dumps(
+            {
+                "task_type": task_type,
+                "model_name": model_name,
+                "prompt_schema_hash": prompt_schema_hash,
+                "input_hash": _hash_payload(request),
+            },
+            sort_keys=True,
+            default=str,
+        )
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     def get(self, cache_key: str) -> dict[str, Any] | None:
@@ -74,3 +83,8 @@ class ModelCache:
 
 def _now() -> str:
     return datetime.utcnow().isoformat(timespec="seconds")
+
+
+def _hash_payload(value: dict[str, Any]) -> str:
+    payload = json.dumps(value, sort_keys=True, default=str)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()

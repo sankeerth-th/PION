@@ -210,7 +210,7 @@ function PionPage({ onNavigate }: { onNavigate: (path: AppRoute) => void }) {
   }
 
   return (
-    <div className="grid gap-7">
+    <div className="grid min-w-0 gap-7">
         <section className="glass-card rounded-2xl p-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-3xl">
@@ -254,10 +254,10 @@ function PionPage({ onNavigate }: { onNavigate: (path: AppRoute) => void }) {
           </details>
         )}
 
-        <section className="grid gap-4 lg:grid-cols-[1fr_1fr_minmax(15rem,18rem)] lg:items-stretch">
+        <section className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-[1fr_1fr_minmax(14rem,16rem)] xl:items-stretch">
           <UploadCard label="Purchase Order PDF" file={poFile} onChange={setPoFile} />
           <UploadCard label="Invoice PDF" file={invoiceFile} onChange={setInvoiceFile} />
-          <div className="glass-card flex rounded-2xl p-4">
+          <div className="glass-card flex rounded-2xl p-4 md:col-span-2 xl:col-span-1">
             <button
               type="button"
               disabled={!canAnalyze}
@@ -362,7 +362,7 @@ function PionPage({ onNavigate }: { onNavigate: (path: AppRoute) => void }) {
 function PosterStudioPage() {
   const templates = ["New Arrival Poster", "Back In Stock Poster", "Store Notice", "Product Promo"];
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5">
       <section className="glass-card rounded-2xl p-5">
         <h2 className="text-xl font-semibold text-slate-950">Image Creation / Poster Studio</h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
@@ -396,7 +396,7 @@ function WarehouseSettingsPage() {
     }
   ];
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5">
       <section className="glass-card rounded-2xl p-5">
         <h2 className="text-xl font-semibold text-slate-950">Warehouse Settings</h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
@@ -454,7 +454,7 @@ function AIProviderSettingsPage() {
     setModelTesting(true);
     setModelMessage(null);
     try {
-      const result = await testModelConnection();
+      const result = await testModelConnection(modelSettings ?? undefined);
       setModelStatus(await getModelStatus());
       setModelMessage(result.success ? "Local model responded." : result.error ?? "Local model unavailable.");
     } catch (err) {
@@ -465,7 +465,7 @@ function AIProviderSettingsPage() {
   }
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5">
       <section className="glass-card rounded-2xl p-5">
         <h2 className="text-xl font-semibold text-slate-950">AI Provider Settings</h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">

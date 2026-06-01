@@ -120,7 +120,7 @@ def build_discrepancy_report(
                 _annotate_description_comparison(item, po, invoice, local_ai)
                 if item.model_decision == "same" and not item.deterministic_veto_reason:
                     item.match_source = "gemma_assisted"
-                    item.note = "Money matches; Gemma advisory check says descriptions likely refer to the same item."
+                    item.note = "Money matches; local model advisory check says descriptions likely refer to the same item."
                 if item.deterministic_veto_reason:
                     manual.append(
                         ManualReviewItem(

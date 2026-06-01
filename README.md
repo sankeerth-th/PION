@@ -12,7 +12,7 @@ macOS:
 
 1. Install Python 3.10+ from <https://www.python.org/downloads/>.
 2. Install Node.js LTS from <https://nodejs.org/>.
-3. Optional: install/open Ollama and run `ollama pull gemma3:12b`.
+3. Optional: install/open Ollama and run `ollama pull gemma3:12b` for the recommended local model.
 4. Double-click `START_LOCAL_PO_CHECKER.command`, or run `./START_LOCAL_PO_CHECKER.command`.
 5. Leave the terminal window open while using the app.
 
@@ -20,14 +20,14 @@ Windows:
 
 1. Install Python 3.10+ from <https://www.python.org/downloads/>.
 2. Install Node.js LTS from <https://nodejs.org/>.
-3. Optional: install/open Ollama and run `ollama pull gemma3:12b`.
+3. Optional: install/open Ollama and run `ollama pull gemma3:12b` for the recommended local model.
 4. Double-click `START_LOCAL_PO_CHECKER.bat`.
 5. Leave the terminal window open while using the app.
 
 Linux:
 
 1. Install Python 3.10+ and Node.js LTS with your distro package manager or official installers.
-2. Optional: install/open Ollama and run `ollama pull gemma3:12b`.
+2. Optional: install/open Ollama and run `ollama pull gemma3:12b` for the recommended local model.
 3. Run `./START_LOCAL_PO_CHECKER.sh`.
 4. Leave the terminal window open while using the app.
 
@@ -39,7 +39,7 @@ http://127.0.0.1:8000
 
 If port `8000` is already in use, the script will choose the next available local port and open that URL. It binds only to `127.0.0.1`; it does not expose the app on the local network. PDFs, reports, SQLite data, and logs stay on this computer.
 
-Ollama is optional. The app does not need or search for Ollama model file paths because Ollama manages model storage internally. The app only checks the local Ollama API at `http://localhost:11434/api/tags`. If Ollama is not running, deterministic comparison still works. If Ollama is running but `gemma3:12b` is missing, run:
+Ollama is optional. The app does not need or search for Ollama model file paths because Ollama manages model storage internally. The app only checks the local Ollama API at `http://localhost:11434/api/tags` and lists models that Ollama says are installed. `gemma3:12b` is the recommended default, but AI Settings can select any installed local Ollama model. If Ollama is not running, deterministic comparison still works. To install the recommended model, run:
 
 ```bash
 ollama pull gemma3:12b
@@ -57,7 +57,7 @@ backend/
     comparison/       deterministic matcher and discrepancy engine
     reports/          JSON report and CSV export
     storage/          SQLite jobs, uploads, rows, reports, debug, settings
-    ai/               local Ollama/Gemma advisory seam owned by Thread 2
+    ai/               local Ollama advisory seam owned by Thread 2
 frontend/
   src/
     core/            platform shell, menu, dashboard, module routing
@@ -259,9 +259,9 @@ The copy generator cleans dirty extracted variation labels such as `0 0 DUTCH TR
 
 `POST /api/analyze` accepts optional multipart field `analysis_context` as JSON. Existing calls with only `po_pdf` and `invoice_pdf` still work.
 
-Thread 2 local model routes may also exist under `/api/model/*` and `/api/settings/model`. They are advisory only and must not override deterministic math.
+Thread 2 local model routes also exist under `/api/model/*`, `/api/model/settings`, and `/api/settings/model`. They are advisory only and must not override deterministic math.
 
-Gemma/Ollama assistance is testing-only and opt-in from Local Model Settings. Normal analysis does not wait on Ollama. If `Repair low-confidence extracted rows` is enabled and Ollama is reachable, analysis may ask the local model for an advisory repair of a capped number of weak rows. The model can only propose field placement from already visible raw text/visual lines. Python rejects the proposal unless quantity, unit price, and line total are visible in the source and pass deterministic `Decimal` math. `Add advisory report annotations` is also opt-in and never changes final totals or PO edit math.
+Local Ollama assistance is testing-only and opt-in from Local Model Settings. The backend reads installed model names from Ollama `/api/tags`; it does not inspect `~/.ollama` or any model file paths. `gemma3:12b` is recommended because it is stronger for structured JSON and document ambiguity, but qwen, llama, mistral, phi, deepseek, Gemma variants, coder models, and smaller 4B/7B models can be selected if they are installed. Smaller models may fail JSON validation more often; larger models may be slower or require more RAM. Normal analysis does not wait on Ollama. If `Repair low-confidence extracted rows` is enabled and Ollama is reachable, analysis may ask the selected local model for an advisory repair of a capped number of weak rows. The model can only propose field placement from already visible raw text/visual lines. Python rejects the proposal unless quantity, unit price, and line total are visible in the source and pass deterministic `Decimal` math. `Add advisory report annotations` is also opt-in and never changes final totals or PO edit math.
 
 Future row correction seam:
 
@@ -292,6 +292,8 @@ Planned correction fields: `corrected_field`, `old_value`, `new_value`, `reason`
 - `Discount/shipping/tariff not applied`: free-text notes are captured only. Use structured adjustment controls for deterministic allocation.
 - `Missing columns`: check selected strategy, strategy scores, rejected line details, and raw visual lines in Extraction Preview.
 - `Low confidence`: rows below high confidence show `Review` in the extraction preview. Optional Ollama repair must be enabled in Local Model Settings; math is still checked in Python before repaired fields are used.
+- `Selected Ollama model missing`: open AI Settings and choose another installed model from the dropdown, or pull the recommended model with `ollama pull gemma3:12b`.
+- `Model JSON failed validation`: the app falls back to deterministic matching. Try `gemma3:12b`, increase timeout for slow first loads, or use a larger local model if available.
 - `Wrong match`: conflicting identifiers should land in manual review. Description-only matches are intentionally not automatic.
 - `CSV export`: use the `Export CSV` button or `GET /api/jobs/{job_id}/export.csv`.
 
@@ -317,4 +319,4 @@ npm run build
 - Split or combined invoice/PO lines may need the future correction UI.
 - Free-text instructions are captured but not parsed into accounting math until Thread 2 adds local advisory parsing.
 - POS direct push/import is future only.
-- Local Gemma/Ollama annotations and extraction repair are advisory; deterministic Python still owns accounting math and final PO edit actions.
+- Local Ollama annotations and extraction repair are advisory; deterministic Python still owns accounting math and final PO edit actions.

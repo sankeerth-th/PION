@@ -21,6 +21,9 @@ export function ModelSettingsPanel({ settings, status, saving, testing, message,
     );
   }
   const currentSettings = settings;
+  const availableModels = status?.available_models ?? [];
+  const selectedModel = settings.selected_model ?? settings.ollama_model_name;
+  const recommendedModel = status?.recommended_model ?? settings.recommended_model ?? "gemma3:12b";
 
   function update<K extends keyof ModelSettings>(key: K, value: ModelSettings[K]) {
     onChange({ ...currentSettings, [key]: value });
@@ -29,6 +32,10 @@ export function ModelSettingsPanel({ settings, status, saving, testing, message,
   function submit(event: FormEvent) {
     event.preventDefault();
     onSubmit();
+  }
+
+  function updateSelectedModel(modelName: string) {
+    onChange({ ...currentSettings, ollama_model_name: modelName, selected_model: modelName });
   }
 
   return (
@@ -100,13 +107,28 @@ export function ModelSettingsPanel({ settings, status, saving, testing, message,
               placeholder="http://localhost:11434"
             />
           </Field>
-          <Field label="Model name">
-            <input
-              value={settings.ollama_model_name}
-              onChange={(event) => update("ollama_model_name", event.target.value)}
-              className="input"
-              placeholder="gemma3:12b"
-            />
+          <Field label="Ollama model">
+            {availableModels.length > 0 ? (
+              <select value={selectedModel} onChange={(event) => updateSelectedModel(event.target.value)} className="input">
+                {!availableModels.some((model) => model.name === selectedModel) && (
+                  <option value={selectedModel}>{selectedModel} (not installed)</option>
+                )}
+                {availableModels.map((model) => (
+                  <option key={model.name} value={model.name}>
+                    {model.name}
+                    {model.name === recommendedModel ? " (Recommended)" : ""}
+                    {model.parameter_size ? ` · ${model.parameter_size}` : ""}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                value={selectedModel}
+                onChange={(event) => updateSelectedModel(event.target.value)}
+                className="input"
+                placeholder={recommendedModel}
+              />
+            )}
           </Field>
           <Field label="Temperature">
             <input
@@ -160,10 +182,25 @@ export function ModelSettingsPanel({ settings, status, saving, testing, message,
         <dl className="mt-4 space-y-3 text-sm">
           <StatusRow label="Local model" value={status?.enabled ? "Enabled" : "Disabled"} />
           <StatusRow label="Ollama" value={status?.reachable ? "Reachable" : "Unreachable"} warning={!status?.reachable} />
-          <StatusRow label="Model" value={status?.model_name ?? settings.ollama_model_name} />
+          <StatusRow label="Model" value={status?.selected_model ?? status?.model_name ?? selectedModel} />
+          <StatusRow
+            label="Installed"
+            value={status?.selected_model_available ? "Available" : "Not detected"}
+            warning={Boolean(status && !status.selected_model_available)}
+          />
           <StatusRow label="Loaded" value={status?.model_loaded ? "Loaded" : "Not detected"} />
           <StatusRow label="Last tested" value={status?.last_tested_at ?? "Not tested"} />
         </dl>
+        {status?.message && (
+          <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50/85 px-3 py-2 text-sm text-slate-700">
+            {status.message}
+          </div>
+        )}
+        {status?.warnings?.map((warning) => (
+          <div key={warning} className="mt-3 rounded-2xl border border-blue-100 bg-blue-50/75 px-3 py-2 text-sm text-blue-800">
+            {warning}
+          </div>
+        ))}
         {status?.error && (
           <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/85 px-3 py-2 text-sm text-amber-800">
             {status.error}

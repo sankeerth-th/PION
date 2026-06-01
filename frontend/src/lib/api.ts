@@ -2,6 +2,7 @@ import type {
   AnalysisContext,
   AnalyzeResponse,
   DiscrepancyReport,
+  OllamaModelInfo,
   ModelSettings,
   ModelStatus,
   PoVariationRequest,
@@ -65,8 +66,20 @@ export async function getModelStatus(): Promise<ModelStatus> {
   return jsonRequest("/api/model/status");
 }
 
-export async function testModelConnection(): Promise<{ success: boolean; error?: string; response?: unknown }> {
-  return jsonRequest("/api/model/test", { method: "POST" });
+export async function getAvailableModels(): Promise<OllamaModelInfo[]> {
+  return jsonRequest("/api/model/available");
+}
+
+export async function testModelConnection(settings?: ModelSettings): Promise<{ success: boolean; error?: string; response?: unknown }> {
+  return jsonRequest("/api/model/test", {
+    method: "POST",
+    ...(settings
+      ? {
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(settings)
+        }
+      : {})
+  });
 }
 
 export async function findPoVariations(jobId: string, request: PoVariationRequest): Promise<PoVariationResponse> {

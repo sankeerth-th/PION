@@ -9,7 +9,7 @@ type Props = {
 export function TopBar({ currentPath }: Props) {
   const route = routeByPath(currentPath);
   return (
-    <header className="glass-panel rounded-[1.65rem] px-4 py-4 sm:px-5">
+    <header className="glass-panel max-w-full overflow-hidden rounded-[1.65rem] px-4 py-4 sm:px-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 items-center gap-4">
           <AppLogo />
@@ -26,7 +26,7 @@ export function TopBar({ currentPath }: Props) {
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 lg:justify-end">
           <span className="rounded-full border border-slate-200 bg-white/70 px-3 py-1.5 text-xs font-medium text-slate-600">
             Local app
           </span>

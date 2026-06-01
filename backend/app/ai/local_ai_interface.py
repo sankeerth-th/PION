@@ -31,10 +31,6 @@ from app.ai.schemas import (
 from app.normalization.text import normalize_description
 
 
-MAX_PROMPT_CHARS = 16000
-MAX_MODEL_ROWS = 8
-
-
 class LocalAIInterface:
     """Local-only advisory interface for Ollama. Deterministic Python remains authoritative."""
 
@@ -44,29 +40,43 @@ class LocalAIInterface:
 
     def status(self) -> ModelStatus:
         settings = self.settings_provider()
+        selected_model = _selected_model(settings)
         if not settings.use_local_model:
             return ModelStatus(
                 enabled=False,
                 reachable=False,
                 base_url=settings.ollama_base_url,
-                model_name=settings.ollama_model_name,
+                model_name=selected_model,
+                selected_model=selected_model,
+                recommended_model=settings.recommended_model,
+                selected_model_available=False,
+                available_models=[],
                 model_loaded=False,
                 error="Local model disabled; using rule-based matching.",
                 last_tested_at=_now(),
                 running_models=[],
+                warnings=[],
+                message="Local model disabled; using rule-based matching.",
             )
         try:
-            return self._client(settings).status()
+            status = self._client(settings).status()
+            return status.model_copy(update={"recommended_model": settings.recommended_model})
         except (OllamaError, ValueError) as exc:
             return ModelStatus(
                 enabled=True,
                 reachable=False,
                 base_url=settings.ollama_base_url,
-                model_name=settings.ollama_model_name,
+                model_name=selected_model,
+                selected_model=selected_model,
+                recommended_model=settings.recommended_model,
+                selected_model_available=False,
+                available_models=[],
                 model_loaded=False,
                 error=str(exc),
                 last_tested_at=_now(),
                 running_models=[],
+                warnings=["Local model unavailable; using rule-based matching."],
+                message="Local model unavailable; using rule-based matching.",
             )
 
     def test_prompt(self) -> dict[str, Any]:
@@ -74,7 +84,7 @@ class LocalAIInterface:
         if not settings.use_local_model:
             return {"success": False, "error": "Local model disabled; using rule-based matching."}
         try:
-            payload = self._client(settings).test_prompt()
+            payload = self._client(settings).test_prompt(_selected_model(settings))
             return {"success": True, "response": payload}
         except (OllamaError, ValueError) as exc:
             return {"success": False, "error": str(exc)}
@@ -165,8 +175,9 @@ class LocalAIInterface:
         )
 
     def infer_column_headers_with_model(self, raw_headers: list[str], sample_rows: list[dict[str, Any]]) -> ColumnHeaderInferenceResult:
+        settings = self.settings_provider()
         safe_headers = [str(header)[:120] for header in raw_headers[:30]]
-        safe_rows = [_small_context(row) or {} for row in sample_rows[:MAX_MODEL_ROWS]]
+        safe_rows = [_small_context(row) or {} for row in sample_rows[: settings.max_rows_per_batch]]
         request = {"raw_headers": safe_headers, "sample_rows": safe_rows}
         return self._cached_call(
             task_type="column_header_inference",
@@ -210,11 +221,13 @@ class LocalAIInterface:
         settings = self.settings_provider()
         if not settings.use_local_model:
             return fallback
-        if _prompt_size(messages) > MAX_PROMPT_CHARS:
+        selected_model = _selected_model(settings)
+        if _prompt_size(messages) > settings.max_prompt_chars:
             fallback.fallback_reason = "Model prompt too large; using rule-based matching."
             return fallback
 
-        cache_key = self.cache.key(task_type, settings.ollama_model_name, request) if self.cache else None
+        prompt_schema_hash = _sha({"schema": schema.__name__, "messages": messages})
+        cache_key = self.cache.key(task_type, selected_model, request, prompt_schema_hash) if self.cache else None
         if cache_key and self.cache:
             cached = self.cache.get(cache_key)
             if cached is not None:
@@ -222,13 +235,13 @@ class LocalAIInterface:
 
         try:
             client = self._client(settings)
-            response = client.structured_json_call(messages, schema)
+            response = client.structured_json_call(messages, schema, model_name=selected_model)
             response_payload = response.model_dump(mode="json")
             if not allow_accounting_literals:
                 _reject_accounting_claims(response_payload)
             _reject_unseen_literal_claims(response_payload, request)
             if cache_key and self.cache:
-                self.cache.set(cache_key, task_type, settings.ollama_model_name, request, response_payload)
+                self.cache.set(cache_key, task_type, selected_model, request, response_payload)
             return response
         except (OllamaError, ValueError) as exc:
             fallback.fallback_reason = f"Local model unavailable; using rule-based matching. {exc}"
@@ -237,10 +250,11 @@ class LocalAIInterface:
     def _client(self, settings: ModelSettings) -> OllamaClient:
         return OllamaClient(
             base_url=settings.ollama_base_url,
-            model_name=settings.ollama_model_name,
+            model_name=_selected_model(settings),
             timeout_seconds=settings.timeout_seconds,
             temperature=settings.temperature,
             num_ctx=settings.num_ctx,
+            keep_alive=settings.keep_alive,
         )
 
 
@@ -258,6 +272,10 @@ def _safe_row(row: dict[str, Any]) -> dict[str, Any]:
         "warnings",
     }
     return {key: deepcopy(value) for key, value in row.items() if key in allowed}
+
+
+def _selected_model(settings: ModelSettings) -> str:
+    return settings.selected_model or settings.ollama_model_name
 
 
 def _small_context(value: dict[str, Any] | None) -> dict[str, Any] | None:

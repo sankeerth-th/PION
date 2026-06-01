@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 import json
 import os
+import re
 from typing import Any, TypeVar
 from urllib.parse import urlparse
 
@@ -10,7 +11,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from app.ai.prompts import health_test_prompt
-from app.ai.schemas import ModelStatus
+from app.ai.schemas import ModelStatus, OllamaModelInfo
 
 
 T = TypeVar("T", bound=BaseModel)
@@ -54,26 +55,40 @@ class OllamaClient:
         try:
             running_models = self.running_models()
             available_models = self.available_models()
+            available_names = {model.name for model in available_models}
             model_loaded = self.model_name in running_models if running_models else False
-            if self.model_name not in available_models and self.model_name not in running_models:
+            selected_available = self.model_name in available_names
+            warnings = _status_warnings(self.model_name, available_models)
+            if self.model_name not in available_names and self.model_name not in running_models:
+                message = "Selected Ollama model is not installed; deterministic matching still works."
                 return ModelStatus(
                     enabled=True,
                     reachable=True,
                     base_url=self.base_url,
                     model_name=self.model_name,
+                    selected_model=self.model_name,
+                    selected_model_available=False,
+                    available_models=available_models,
                     model_loaded=model_loaded,
                     error=f"Model '{self.model_name}' is not pulled in Ollama.",
                     last_tested_at=last_tested_at,
                     running_models=running_models,
+                    warnings=[*warnings, message],
+                    message=message,
                 )
             return ModelStatus(
                 enabled=True,
                 reachable=True,
                 base_url=self.base_url,
                 model_name=self.model_name,
+                selected_model=self.model_name,
+                selected_model_available=selected_available,
+                available_models=available_models,
                 model_loaded=model_loaded,
                 last_tested_at=last_tested_at,
                 running_models=running_models,
+                warnings=warnings,
+                message="Local model ready.",
             )
         except OllamaError as exc:
             return ModelStatus(
@@ -81,18 +96,26 @@ class OllamaClient:
                 reachable=False,
                 base_url=self.base_url,
                 model_name=self.model_name,
+                selected_model=self.model_name,
+                selected_model_available=False,
+                available_models=[],
                 model_loaded=False,
                 error=str(exc),
                 last_tested_at=last_tested_at,
                 running_models=[],
+                warnings=["Local model unavailable; using rule-based matching."],
+                message="Local model unavailable; using rule-based matching.",
             )
 
-    def available_models(self) -> list[str]:
+    def available_models(self) -> list[OllamaModelInfo]:
         payload = self._get_json("/api/tags")
         models = payload.get("models", [])
         if not isinstance(models, list):
             raise OllamaInvalidResponse("Ollama /api/tags returned malformed models.")
-        return [str(model.get("name")) for model in models if isinstance(model, dict) and model.get("name")]
+        return [_model_info(model, self.model_name) for model in models if isinstance(model, dict) and model.get("name")]
+
+    def available_model_names(self) -> list[str]:
+        return [model.name for model in self.available_models()]
 
     def running_models(self) -> list[str]:
         try:
@@ -104,25 +127,46 @@ class OllamaClient:
             return []
         return [str(model.get("name")) for model in models if isinstance(model, dict) and model.get("name")]
 
-    def test_prompt(self) -> dict[str, Any]:
-        return self.chat_json(health_test_prompt(), dict)
+    def test_prompt(self, model_name: str | None = None) -> dict[str, Any]:
+        if model_name is None:
+            return self.chat_json(health_test_prompt(), dict)
+        return self.chat_json(health_test_prompt(), dict, model_name=model_name)
 
-    def structured_json_call(self, messages: list[dict[str, str]], schema: type[T]) -> T:
-        parsed = self.chat_json(messages, dict)
+    def structured_json_call(
+        self,
+        messages: list[dict[str, str]],
+        schema: type[T],
+        model_name: str | None = None,
+        options: dict[str, Any] | None = None,
+    ) -> T:
+        if model_name is None and options is None:
+            parsed = self.chat_json(messages, dict)
+        else:
+            parsed = self.chat_json(messages, dict, model_name=model_name, options=options)
         try:
             return schema.model_validate(parsed)
         except ValidationError as exc:
             raise OllamaInvalidResponse(f"Model JSON failed schema validation: {exc}") from exc
 
-    def chat_json(self, messages: list[dict[str, str]], expected_type: type[dict[str, Any]]) -> dict[str, Any]:
+    def chat_json(
+        self,
+        messages: list[dict[str, str]],
+        expected_type: type[dict[str, Any]],
+        model_name: str | None = None,
+        options: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         del expected_type
+        model = model_name or self.model_name
+        merged_options = {"temperature": self.temperature, "num_ctx": self.num_ctx}
+        if options:
+            merged_options.update(options)
         payload = {
-            "model": self.model_name,
+            "model": model,
             "messages": messages,
             "stream": False,
             "format": "json",
             "keep_alive": self.keep_alive,
-            "options": {"temperature": self.temperature, "num_ctx": self.num_ctx},
+            "options": merged_options,
         }
         response_json = self._post_json("/api/chat", payload)
         message = response_json.get("message")
@@ -160,7 +204,8 @@ class OllamaClient:
             with httpx.Client(timeout=self.timeout_seconds) as client:
                 response = client.post(f"{self.base_url}{path}", json=payload)
             if response.status_code == 404:
-                raise OllamaModelMissing(f"Model '{self.model_name}' is missing or not available.")
+                model_name = str(payload.get("model") or self.model_name)
+                raise OllamaModelMissing(f"Model '{model_name}' is missing or not available.")
             response.raise_for_status()
             parsed = response.json()
         except httpx.ConnectError as exc:
@@ -192,3 +237,60 @@ def _validate_base_url(base_url: str) -> str:
     if not allow_external and host.lower() not in {"localhost", "127.0.0.1", "::1"}:
         raise ValueError("External Ollama URLs are blocked by default. Set POIN_ALLOW_EXTERNAL_OLLAMA=1 only for dev testing.")
     return base_url
+
+
+def _model_info(model: dict[str, Any], selected_model: str, recommended_model: str = "gemma3:12b") -> OllamaModelInfo:
+    details = model.get("details") if isinstance(model.get("details"), dict) else {}
+    name = str(model.get("name") or model.get("model"))
+    parameter_size = _string_or_none(details.get("parameter_size"))
+    family = _string_or_none(details.get("family"))
+    quantization_level = _string_or_none(details.get("quantization_level"))
+    return OllamaModelInfo(
+        name=name,
+        model=_string_or_none(model.get("model")),
+        modified_at=_string_or_none(model.get("modified_at")),
+        size=_int_or_none(model.get("size")),
+        digest=_string_or_none(model.get("digest")),
+        family=family,
+        parameter_size=parameter_size,
+        quantization_level=quantization_level,
+        recommended=name == recommended_model,
+        selected=name == selected_model,
+        likely_small_model=_looks_small(parameter_size),
+        capability_unknown=not family and not parameter_size,
+        details={str(key): value for key, value in details.items()},
+    )
+
+
+def _status_warnings(selected_model: str, available_models: list[OllamaModelInfo]) -> list[str]:
+    warnings: list[str] = []
+    selected = next((model for model in available_models if model.name == selected_model), None)
+    if selected_model != "gemma3:12b":
+        warnings.append(
+            "gemma3:12b is the recommended local model for this project, but any installed Ollama model can be used. "
+            "Smaller or weaker models may be less reliable for structured JSON and document ambiguity."
+        )
+    if selected and selected.capability_unknown:
+        warnings.append("Selected model metadata does not report family or parameter size; structured JSON reliability is unknown.")
+    return warnings
+
+
+def _looks_small(parameter_size: str | None) -> bool:
+    if not parameter_size:
+        return False
+    match = re.search(r"(\d+(?:\.\d+)?)\s*b", parameter_size.lower())
+    return bool(match and float(match.group(1)) <= 4.0)
+
+
+def _string_or_none(value: Any) -> str | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
+
+
+def _int_or_none(value: Any) -> int | None:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
