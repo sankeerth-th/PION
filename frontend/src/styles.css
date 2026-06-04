@@ -183,6 +183,10 @@ select:focus-visible {
   animation: pion-shimmer 1.35s ease-in-out infinite;
 }
 
+.poster-progress-line {
+  animation: poster-progress-pulse 2.4s ease-in-out infinite;
+}
+
 .shimmer-line:not([aria-busy="true"])::after {
   display: none;
 }
@@ -196,6 +200,18 @@ select:focus-visible {
 @keyframes pion-shimmer {
   to {
     transform: translateX(100%);
+  }
+}
+
+@keyframes poster-progress-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: translateX(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(0.25rem);
   }
 }
 

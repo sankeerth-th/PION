@@ -20,6 +20,7 @@ import { AppShell } from "./core/AppShell";
 import { DashboardHome } from "./core/DashboardHome";
 import type { AppRoute } from "./core/routes";
 import { routeFromPath } from "./core/routes";
+import { PosterStudioPage } from "./modules/posters/PosterStudioPage";
 import type { AnalysisContext, DiscrepancyReport, ModelSettings, ModelStatus, SavedAnalysis } from "./types/report";
 
 const STEPS = ["Uploading", "Reading files", "Preparing rows", "Comparing", "Building report"];
@@ -309,35 +310,10 @@ function PionPage({ onNavigate }: { onNavigate: (path: AppRoute) => void }) {
               </button>
             </section>
             <ReportTables report={report} />
-            <PoVariationFinder jobId={report.job_id} />
+            <PoVariationFinder jobId={report.job_id} onDirectToImage={() => onNavigate("/posters")} />
           </>
         )}
       </div>
-  );
-}
-
-function PosterStudioPage() {
-  const templates = ["New Arrival Poster", "Back In Stock Poster", "Store Notice", "Product Promo"];
-  return (
-    <div className="grid min-w-0 gap-5">
-      <section className="surface-card rounded-2xl p-4 sm:p-5">
-        <h2 className="text-xl font-semibold text-slate-950">Image Studio</h2>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-          Prepare store graphics and product promos from saved product lists.
-        </p>
-        <div className="mt-4 rounded-2xl border border-slate-200 bg-white/70 px-4 py-3 text-sm font-medium text-slate-600">
-          Image tools are planned. Current release focuses on PO review.
-        </div>
-      </section>
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {templates.map((template) => (
-          <div key={template} className="surface-card rounded-2xl p-5">
-            <div className="text-sm font-semibold text-slate-950">{template}</div>
-            <p className="mt-2 text-sm leading-6 text-slate-600">Planned workflow.</p>
-          </div>
-        ))}
-      </section>
-    </div>
   );
 }
 
@@ -431,7 +407,7 @@ function AIProviderSettingsPage() {
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           <div className="rounded-2xl border border-slate-200 bg-white/62 p-4">
             <div className="text-sm font-semibold text-slate-950">Image tools</div>
-            <p className="mt-2 text-sm text-slate-600">Disabled in this build.</p>
+            <p className="mt-2 text-sm text-slate-600">Poster Studio uses backend-only OpenAI image generation.</p>
           </div>
           <div className="rounded-2xl border border-slate-200 bg-white/62 p-4">
             <div className="text-sm font-semibold text-slate-950">App mode</div>

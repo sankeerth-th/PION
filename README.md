@@ -70,11 +70,11 @@ frontend/
 
 - `Dashboard / Home`: local module launcher and platform landing page.
 - `PION`: PO versus invoice checker. Accounting math and PO edit recommendations remain deterministic Python.
-- `Image Creation / Poster Studio`: scaffold only. It shows template placeholders for new arrivals, back-in-stock posters, store notices, and product promos. No image API calls are active yet.
+- `Image Creation / Poster Studio`: password-protected image generation for warehouse posters, new arrivals, back-in-stock graphics, store notices, and product promos. OpenAI image calls are made by the backend only.
 - `Warehouse Settings`: scaffold only. It shows store profiles and future brand/logo placeholders.
-- `AI Provider Settings`: local Ollama settings plus placeholders for future server-side OpenAI image generation. No OpenAI key entry or OpenAI calls are active in this build.
+- `AI Provider Settings`: local Ollama settings plus server-side image provider status. OpenAI keys are never exposed to the frontend.
 
-Cheque cropping, document scanning, and poster generation are future modules. They are not active now.
+Cheque cropping and document scanning are future modules. They are not active now.
 
 ## Backend Setup
 
@@ -208,6 +208,68 @@ If a reported total is missing, the UI shows `Not found` for the reported total 
 
 If either document extracts zero usable product rows, the report blocks trusted PO edit recommendations. `Exact PO Changes Needed`, missing-on-PO, and present-on-PO sections stay empty, the main reason says the comparison cannot be trusted, and the issue appears in `Needs Manual Review`.
 
+## Image Creation / Poster Studio
+
+Poster Studio is a password-protected module for creating warehouse posters, new-arrival graphics, back-in-stock images, store notices, and product promo images. OpenAI image generation is used only here. PION accounting, extraction, matching, totals, and PO edit recommendations remain deterministic Python and do not use OpenAI.
+
+Default dev credentials for now:
+
+```text
+username: Sankeerth
+password: Sankeerth
+```
+
+The password is validated through a backend PBKDF2 hash, not stored as plaintext. Generate a replacement hash with:
+
+```bash
+cd backend
+source .venv/bin/activate
+python ../scripts/generate_image_creation_password_hash.py "new-password-here"
+```
+
+Create or update `backend/.env` locally:
+
+```text
+OPENAI_API_KEY=your_real_key_here
+OPENAI_IMAGE_MODEL=gpt-image-2
+OPENAI_IMAGE_MAX_INPUT_IMAGES_PER_RUN=10
+OPENAI_IMAGE_DAILY_IMAGE_LIMIT=15
+OPENAI_IMAGE_OUTPUT_DIR=./backend/data/generated_images
+IMAGE_CREATION_AUTH_ENABLED=true
+IMAGE_CREATION_USERNAME=Sankeerth
+IMAGE_CREATION_PASSWORD_HASH=...
+```
+
+Never commit `backend/.env`. The frontend never receives the OpenAI API key, and browser code never calls OpenAI directly.
+
+Limits:
+
+- Maximum 10 uploaded input images per generation run.
+- Daily limit is 15 generated images per authenticated local user/day.
+- Uploaded input images do not count against the daily generated-image limit.
+- A run that generates one output image counts as 1 used image.
+- Usage is enforced by the backend and stored locally.
+
+Generated images are stored locally under:
+
+```text
+backend/data/generated_images
+```
+
+The browser receives protected local image URLs such as `/api/image-creation/images/{image_id}`, not filesystem paths.
+
+Logo handling:
+
+```text
+frontend/public/assets/novelty-king-logo.png
+```
+
+Place the real Novelty King logo there later. The app does not generate, download, or fake a logo. Until the file exists, Poster Studio shows `Logo not uploaded yet`, and backend prompts do not claim that a logo is included.
+
+If the logo file exists at `backend/data/assets/novelty-king-logo.png` or `frontend/public/assets/novelty-king-logo.png`, the backend automatically includes that file as a reference image in Poster Studio generation requests. The browser never receives the raw filesystem path.
+
+The `Direct to Image` button in the PION PO Product Variations / Flavor Finder can prefill Poster Studio with the product group and variation list. It uses PO rows only and does not send invoice rows, PO reports, or accounting data to OpenAI.
+
 ## PO Product Variations / Flavor Finder
 
 After analysis, the report page includes `PO Product Variations / Flavor Finder` near the bottom. It searches already-extracted PO rows only. It does not use invoice rows, does not compare against invoice rows, does not edit the PO, and does not change the discrepancy report.
@@ -256,6 +318,13 @@ The copy generator cleans dirty extracted variation labels such as `0 0 DUTCH TR
 - `GET /api/jobs/{job_id}/export.csv`
 - `GET /api/jobs/{job_id}/debug`
 - `POST /api/jobs/{job_id}/po-variations`
+- `POST /api/image-creation/login`
+- `POST /api/image-creation/logout`
+- `GET /api/image-creation/auth/status`
+- `GET /api/image-creation/status`
+- `GET /api/image-creation/usage`
+- `POST /api/image-creation/generate`
+- `GET /api/image-creation/images/{image_id}`
 
 `POST /api/analyze` accepts optional multipart field `analysis_context` as JSON. Existing calls with only `po_pdf` and `invoice_pdf` still work.
 

@@ -9,6 +9,12 @@ import type {
   PoVariationResponse,
   SavedAnalysis
 } from "../types/report";
+import type {
+  ImageCreationAuthStatus,
+  ImageCreationStatus,
+  ImageCreationUsage,
+  ImageGenerationResponse
+} from "../modules/posters/types";
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? "";
 
@@ -87,6 +93,39 @@ export async function findPoVariations(jobId: string, request: PoVariationReques
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request)
+  });
+}
+
+export async function imageCreationLogin(username: string, password: string): Promise<{ ok: boolean }> {
+  return jsonRequest("/api/image-creation/login", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password })
+  });
+}
+
+export async function imageCreationLogout(): Promise<{ ok: boolean }> {
+  return jsonRequest("/api/image-creation/logout", { method: "POST", credentials: "include" });
+}
+
+export async function getImageCreationAuthStatus(): Promise<ImageCreationAuthStatus> {
+  return jsonRequest("/api/image-creation/auth/status", { credentials: "include" });
+}
+
+export async function getImageCreationStatus(): Promise<ImageCreationStatus> {
+  return jsonRequest("/api/image-creation/status", { credentials: "include" });
+}
+
+export async function getImageCreationUsage(): Promise<ImageCreationUsage> {
+  return jsonRequest("/api/image-creation/usage", { credentials: "include" });
+}
+
+export async function generatePosterImage(form: FormData): Promise<ImageGenerationResponse> {
+  return jsonRequest("/api/image-creation/generate", {
+    method: "POST",
+    credentials: "include",
+    body: form
   });
 }
 

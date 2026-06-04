@@ -15,26 +15,26 @@ export const moduleRoutes: ModuleRoute[] = [
   {
     id: "home",
     path: "/",
-    name: "Home",
+    name: "Dashboard / Home",
     shortName: "Home",
-    description: "Open warehouse tools.",
+    description: "Open warehouse tools and check local app readiness.",
     status: "available"
   },
   {
     id: "pion",
     path: "/pion",
-    name: "PO & Invoice Review",
+    name: "PION — PO vs Invoice Checker",
     shortName: "PION",
-    description: "Review purchase orders against invoices.",
+    description: "Compare purchase orders and invoices with deterministic math.",
     status: "available"
   },
   {
     id: "posters",
     path: "/posters",
-    name: "Image Studio",
+    name: "Image Creation / Poster Studio",
     shortName: "Posters",
-    description: "Prepare store graphics and product promos.",
-    status: "scaffold"
+    description: "Create warehouse posters, new-arrival graphics, and product promo images.",
+    status: "available"
   },
   {
     id: "settings",
@@ -47,9 +47,9 @@ export const moduleRoutes: ModuleRoute[] = [
   {
     id: "ai-settings",
     path: "/settings/ai",
-    name: "Settings",
-    shortName: "Settings",
-    description: "Manage app preferences.",
+    name: "AI Provider Settings",
+    shortName: "AI Settings",
+    description: "Configure local Ollama and review server-side image provider status.",
     status: "scaffold"
   }
 ];

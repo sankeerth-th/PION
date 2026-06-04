@@ -1,5 +1,9 @@
 .DS_Store
 .env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
 .local_setup_state.json
 logs/
 __pycache__/
@@ -10,6 +14,7 @@ backend/**/__pycache__/
 backend/.pytest_cache/
 backend/data/
 backend/uploads/
+backend/generated/
 backend/*.db
 backend/*.sqlite
 backend/**/*.db

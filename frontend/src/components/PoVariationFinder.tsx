@@ -8,10 +8,12 @@ import {
   WHATSAPP_MESSAGE_TYPES,
   type WhatsAppMessageType
 } from "../lib/whatsappMessages";
+import type { PosterPrefill } from "../modules/posters/types";
 import type { PoVariationRequest, PoVariationResponse } from "../types/report";
 
 type Props = {
   jobId: string;
+  onDirectToImage?: () => void;
 };
 
 const defaultRequest: PoVariationRequest = {
@@ -21,7 +23,7 @@ const defaultRequest: PoVariationRequest = {
   use_local_model_advisory: false
 };
 
-export function PoVariationFinder({ jobId }: Props) {
+export function PoVariationFinder({ jobId, onDirectToImage }: Props) {
   const [request, setRequest] = useState<PoVariationRequest>(defaultRequest);
   const [result, setResult] = useState<PoVariationResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -124,6 +126,27 @@ export function PoVariationFinder({ jobId }: Props) {
     link.download = `po-variations-${safeFilename(result.query)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
+  }
+
+  function directToImage() {
+    if (!result) return;
+    const productGroup = result.detected_group || result.query || request.query;
+    const variationLabels =
+      result.variations.length > 0
+        ? result.variations.map((variation) => variation.label)
+        : result.rows.map((row) => row.detected_variation);
+    const cleanVariations = variationLabels
+      .map((label) => cleanVariationLabel(label, productGroup))
+      .filter(Boolean);
+    const payload: PosterPrefill = {
+      source: "po_variations",
+      product_group: productGroup,
+      variations: cleanVariations,
+      message_type: messageType,
+      suggested_prompt: `Create a clean product promo image for ${productGroup}. Use these variations/flavors if text is included: ${cleanVariations.join(", ")}. Keep the look professional for Novelty King. Do not invent prices. Make it WhatsApp-ready.`
+    };
+    sessionStorage.setItem("pion.poster.prefill", JSON.stringify(payload));
+    onDirectToImage?.();
   }
 
   return (
@@ -275,6 +298,9 @@ export function PoVariationFinder({ jobId }: Props) {
                 </button>
                 <button type="button" onClick={downloadCsv} className="btn-secondary">
                   Export variation CSV
+                </button>
+                <button type="button" onClick={directToImage} className="btn-secondary">
+                  Direct to Image
                 </button>
               </div>
               <div className="table-scroll overflow-x-auto rounded-2xl border border-slate-200 bg-white">

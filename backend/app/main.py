@@ -29,6 +29,8 @@ from app.comparison.po_variations import PoVariationRequest, PoVariationResponse
 from app.extraction.service import ExtractionService
 from app.models.schemas import DebugStage, JobResponse, ManualReviewItem, RawRow
 from app.models.schemas import AnalysisContext
+from app.modules.posters.api import create_image_creation_router
+from app.modules.posters.storage import ImageCreationStorage
 from app.normalization.money import parse_money, round_money
 from app.normalization.normalize_rows import normalize_document, parse_quantity
 from app.reports.csv_export import report_to_csv
@@ -50,15 +52,17 @@ app = FastAPI(title="PION Warehouse")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_credentials=False,
+    allow_credentials=True,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
 store = SQLiteStore(DATA_DIR / "app.db")
 model_cache = ModelCache(DATA_DIR / "app.db")
+image_creation_store = ImageCreationStorage(DATA_DIR / "app.db")
 extractor = ExtractionService()
 local_ai = LocalAIInterface(settings_provider=lambda: _model_settings(), cache=model_cache)
+app.include_router(create_image_creation_router(image_creation_store))
 
 
 @app.on_event("startup")
@@ -66,6 +70,7 @@ def startup() -> None:
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     store.init()
     model_cache.init()
+    image_creation_store.init()
 
 
 @app.get("/api/health")
@@ -89,7 +94,7 @@ def platform_status() -> dict[str, object]:
         "mode": "local",
         "modules": [
             {"id": "pion", "name": "PION", "status": "available"},
-            {"id": "posters", "name": "Image Creation", "status": "scaffold"},
+            {"id": "posters", "name": "Image Creation", "status": "available"},
             {"id": "settings", "name": "Warehouse Settings", "status": "scaffold"},
             {"id": "ai-settings", "name": "AI Provider Settings", "status": "scaffold"},
         ],
